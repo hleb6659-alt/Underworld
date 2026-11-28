@@ -141,6 +141,12 @@ final class UWGenerator extends ChunkGenerator {
         return dep;
     }
 
+    double lowered(int x, int z) {
+        double d = Math.hypot(x, z);
+        double w = smooth((d - 100.0) / 60.0);
+        return w <= 0 ? 0 : carve(x, z) * w;
+    }
+
     int surfaceY(int x, int z) {
         double d = Math.hypot(x, z);
         double w = smooth((d - 100.0) / 60.0);

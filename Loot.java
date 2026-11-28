@@ -24,15 +24,17 @@ import java.util.Random;
 
 final class Loot {
 
-    record Entry(Material mat, int min, int max, double chance) {
+    record Entry(Material mat, int min, int max, double chance, boolean note) {
     }
 
     static List<Entry> dungeon = new ArrayList<>();
     static List<Entry> tower = new ArrayList<>();
     static NamespacedKey totemKey;
+    static NamespacedKey noteKey;
 
     static void load(FileConfiguration cfg, UnderworldPlugin pl) {
         totemKey = new NamespacedKey(pl, "underworld_totem");
+        noteKey = new NamespacedKey(pl, "underworld_note");
         dungeon = parse(cfg.getStringList("loot.dungeon"), pl);
         tower = parse(cfg.getStringList("loot.tower"), pl);
     }
@@ -42,7 +44,8 @@ final class Loot {
         for (String line : lines) {
             String[] p = line.trim().split("\\s+");
             if (p.length < 4) continue;
-            Material m = Material.matchMaterial(p[0]);
+            boolean note = p[0].equalsIgnoreCase("NOTE");
+            Material m = note ? Material.WRITTEN_BOOK : Material.matchMaterial(p[0]);
             if (m == null || m.isAir()) {
                 pl.getLogger().warning("Loot: unknown material " + p[0]);
                 continue;
@@ -51,7 +54,7 @@ final class Loot {
                 int min = Integer.parseInt(p[1]);
                 int max = Integer.parseInt(p[2]);
                 double ch = Double.parseDouble(p[3]);
-                out.add(new Entry(m, Math.min(min, max), Math.max(min, max), ch));
+                out.add(new Entry(m, Math.min(min, max), Math.max(min, max), ch, note));
             } catch (NumberFormatException ex) {
                 pl.getLogger().warning("Loot: bad line " + line);
             }
@@ -69,6 +72,10 @@ final class Loot {
             if (idx >= slots.size()) break;
             if (r.nextDouble() * 100.0 >= e.chance()) continue;
             int amount = e.min() + (e.max() > e.min() ? r.nextInt(e.max() - e.min() + 1) : 0);
+            if (e.note()) {
+                for (int i = 0; i < amount && idx < slots.size(); i++) inv.setItem(slots.get(idx++), Notes.random(r));
+                continue;
+            }
             if (e.mat() == Material.ENCHANTED_BOOK) {
                 for (int i = 0; i < amount && idx < slots.size(); i++) inv.setItem(slots.get(idx++), randomBook(r));
                 continue;

@@ -158,7 +158,10 @@ final class Boss implements Runnable {
                 GameMode gm = p.getGameMode();
                 if (p.isDead() || gm == GameMode.SPECTATOR || gm == GameMode.CREATIVE) continue;
                 double d = Math.hypot(p.getLocation().getX(), p.getLocation().getZ());
-                if (d < Tower.FIELD_R - 4) trigger = true;
+                if (d < Tower.FIELD_R - 4) {
+                    trigger = true;
+                    pl.ach.give(p, "field");
+                }
                 if (d < Tower.FIELD_R) inside = true;
             }
             if (!locked) {

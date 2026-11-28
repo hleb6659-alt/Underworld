@@ -27,6 +27,9 @@ public final class UnderworldPlugin extends JavaPlugin implements TabExecutor {
     double enterY;
     Boss boss;
     Boss.FieldLock field;
+    Wifies wifies;
+    Ambience ambience;
+    Achievements ach;
     boolean bossKilled;
     boolean lockedFlag;
     long lastRefresh;
@@ -65,12 +68,18 @@ public final class UnderworldPlugin extends JavaPlugin implements TabExecutor {
         int sx = (int) Tower.FIELD_R + 15;
         world.setSpawnLocation(sx, gen.surfaceY(sx, 0) + 1, 0);
 
+        ach = new Achievements(this);
+        ambience = new Ambience(this);
         boss = new Boss(this);
         field = new Boss.FieldLock(this);
+        wifies = new Wifies(this);
+        wifies.reload();
         Events events = new Events(this);
         getServer().getPluginManager().registerEvents(events, this);
         getServer().getScheduler().runTaskTimer(this, () -> events.tickModes(), 20L, 2L);
         getServer().getScheduler().runTaskTimer(this, boss, 40L, 1L);
+        getServer().getScheduler().runTaskTimer(this, wifies, 60L, 1L);
+        getServer().getScheduler().runTaskTimer(this, ambience, 100L, 20L);
         getServer().getScheduler().runTaskTimer(this, () -> checkRefresh(), 600L, 600L);
         getServer().getScheduler().runTaskTimer(this, field, 40L, 20L);
         field.cleanupOnStart();
@@ -80,11 +89,14 @@ public final class UnderworldPlugin extends JavaPlugin implements TabExecutor {
             pc.setExecutor(this);
             pc.setTabCompleter(this);
         }
+        PluginCommand ac = getCommand("uwach");
+        if (ac != null) ac.setExecutor(this);
     }
 
     @Override
     public void onDisable() {
         if (boss != null) boss.removeBot();
+        if (wifies != null) wifies.dispose();
     }
 
     private void loadData() {
@@ -150,12 +162,17 @@ public final class UnderworldPlugin extends JavaPlugin implements TabExecutor {
 
     @Override
     public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
+        if (c.getName().equalsIgnoreCase("uwach")) {
+            if (s instanceof Player p) ach.show(p);
+            else s.sendMessage("Только для игроков.");
+            return true;
+        }
         if (!s.hasPermission("underworld.admin")) {
             s.sendMessage("Нет прав.");
             return true;
         }
         if (a.length == 0) {
-            s.sendMessage("/underworld <tp|tower|exit|totem|refresh|boss|reload>");
+            s.sendMessage("/underworld <tp|tower|exit|totem|refresh|boss|wifies|reload>");
             return true;
         }
         switch (a[0].toLowerCase()) {
@@ -187,14 +204,22 @@ public final class UnderworldPlugin extends JavaPlugin implements TabExecutor {
                 boss.forceSpawn();
                 s.sendMessage("Бот создан.");
                 break;
+            case "wifies":
+                if (s instanceof Player p && p.getWorld().equals(world)) {
+                    s.sendMessage(wifies.force(p) ? "wifies создан." : "Не нашёл подходящее место.");
+                } else {
+                    s.sendMessage("Только для игрока в Underworld.");
+                }
+                break;
             case "reload":
                 reloadConfig();
                 Loot.load(getConfig(), this);
                 boss.reloadType();
+                wifies.reload();
                 s.sendMessage("Конфиг перезагружен.");
                 break;
             default:
-                s.sendMessage("/underworld <tp|tower|exit|totem|refresh|boss|reload>");
+                s.sendMessage("/underworld <tp|tower|exit|totem|refresh|boss|wifies|reload>");
         }
         return true;
     }
@@ -203,7 +228,7 @@ public final class UnderworldPlugin extends JavaPlugin implements TabExecutor {
     public List<String> onTabComplete(CommandSender s, Command c, String label, String[] a) {
         List<String> out = new ArrayList<>();
         if (a.length == 1) {
-            for (String o : new String[]{"tp", "tower", "exit", "totem", "refresh", "boss", "reload"}) {
+            for (String o : new String[]{"tp", "tower", "exit", "totem", "refresh", "boss", "wifies", "reload"}) {
                 if (o.startsWith(a[0].toLowerCase())) out.add(o);
             }
         }

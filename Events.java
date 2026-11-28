@@ -25,6 +25,7 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityResurrectEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
@@ -76,6 +77,7 @@ final class Events implements Listener {
             if (p.hasPermission("underworld.bypass")) continue;
             GameMode gm = p.getGameMode();
             boolean totem = Loot.isTotem(p.getInventory().getItemInOffHand());
+            if (totem || Loot.isTotem(p.getInventory().getItemInMainHand())) pl.ach.give(p, "totem");
             if (totem && gm == GameMode.ADVENTURE) {
                 p.setGameMode(GameMode.SURVIVAL);
                 switched.add(p.getUniqueId());
@@ -141,6 +143,7 @@ final class Events implements Listener {
     }
 
     private void enter(Player p) {
+        pl.ach.give(p, "enter");
         if (bypass(p)) return;
         GameMode gm = p.getGameMode();
         if (gm != GameMode.ADVENTURE) {
@@ -243,7 +246,13 @@ final class Events implements Listener {
         if (!pl.boss.owns(ent)) return;
         e.getDrops().clear();
         e.setDroppedExp(0);
-        pl.boss.died(ent.getLocation());
+        Location at = ent.getLocation();
+        Player killer = ent.getKiller();
+        if (killer != null) pl.ach.give(killer, "oathbinder");
+        for (Player p : ent.getWorld().getPlayers()) {
+            if (p.getLocation().distanceSquared(at) <= 40.0 * 40.0) pl.ach.give(p, "oathbinder");
+        }
+        pl.boss.died(at);
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -279,5 +288,23 @@ final class Events implements Listener {
             p.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, 600, 0));
             p.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, 600, 1));
         });
+    }
+
+    @EventHandler
+    public void onOpen(InventoryOpenEvent e) {
+        if (!(e.getPlayer() instanceof Player p) || !in(p.getWorld())) return;
+        if (e.getInventory().getHolder() instanceof org.bukkit.block.Chest ch) {
+            Location l = ch.getLocation();
+            if (Math.hypot(l.getX(), l.getZ()) < Tower.COURT_R + 2) pl.ach.give(p, "tower_chest");
+            else pl.ach.give(p, "dungeon");
+        }
+    }
+
+    @EventHandler
+    public void onRead(PlayerInteractEvent e) {
+        Action a = e.getAction();
+        if (a != Action.RIGHT_CLICK_AIR && a != Action.RIGHT_CLICK_BLOCK) return;
+        int idx = Notes.index(e.getItem());
+        if (idx >= 0) pl.ach.noteRead(e.getPlayer(), idx);
     }
 }

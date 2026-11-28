@@ -27,6 +27,25 @@ boss:
   # skin-value: <textures value>
   # skin-signature: <подпись>
 
+wifies:
+  enabled: true
+  name: wifies
+  skin: wifies
+  show-name: true
+  check-seconds: 30
+  chance: 0.03
+  cooldown-minutes: 10
+  min-distance: 45
+  max-distance: 65
+  watch-seconds: 3
+  run-speed: 0.30
+
+ambience:
+  enabled: true
+  particles: true
+  sound-chance: 0.03
+  darkness-chance: 0.0005
+
 # формат: МАТЕРИАЛ мин макс шанс%
 loot:
   dungeon:
@@ -48,6 +67,7 @@ loot:
     - EXPERIENCE_BOTTLE 2 6 30
     - SOUL_LANTERN 1 2 20
     - ECHO_SHARD 1 1 5
+    - NOTE 1 1 15
   tower:
     - DIAMOND 2 5 55
     - NETHERITE_SCRAP 1 3 40
@@ -72,3 +92,4 @@ loot:
     - DEEPSLATE 8 24 50
     - ECHO_SHARD 1 2 12
     - IRON_INGOT 6 14 45
+    - NOTE 1 1 30
