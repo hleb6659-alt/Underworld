@@ -15,5 +15,5 @@ jobs:
       - run: mvn -B package
       - uses: actions/upload-artifact@v4
         with:
-          name: CallBot
-          path: target/CallBot.jar
+          name: Underworld
+          path: target/Underworld-By-Prime.jar
