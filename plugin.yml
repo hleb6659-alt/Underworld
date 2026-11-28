@@ -1,0 +1,18 @@
+name: UnderworldByPrime
+version: 1.0
+main: UnderworldPlugin
+api-version: '1.21'
+author: Prime
+description: Underworld By Prime
+commands:
+  underworld:
+    description: Underworld
+    usage: /underworld <tp|tower|exit|totem|refresh|boss|reload>
+    aliases: [uw]
+permissions:
+  underworld.admin:
+    description: Admin commands
+    default: op
+  underworld.bypass:
+    description: Build and break in the Underworld
+    default: false

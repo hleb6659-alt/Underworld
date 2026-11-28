@@ -1,0 +1,212 @@
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.Difficulty;
+import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
+import org.bukkit.World;
+import org.bukkit.WorldCreator;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.PluginCommand;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+public final class UnderworldPlugin extends JavaPlugin implements TabExecutor {
+
+    World world;
+    UWGenerator gen;
+    long seed;
+    double enterY;
+    Boss boss;
+    Boss.FieldLock field;
+    boolean bossKilled;
+    boolean lockedFlag;
+    long lastRefresh;
+    long refreshEpoch;
+    NamespacedKey refillKey;
+    private File dataFile;
+
+    @Override
+    public void onEnable() {
+        saveDefaultConfig();
+        seed = getConfig().getLong("seed", 7351829L);
+        enterY = getConfig().getDouble("enter-y", -64.0);
+        Loot.load(getConfig(), this);
+        refillKey = new NamespacedKey(this, "refill");
+        loadData();
+        if (lastRefresh == 0L) {
+            lastRefresh = System.currentTimeMillis();
+            saveData();
+        }
+
+        gen = new UWGenerator(seed);
+        String name = getConfig().getString("world-name", "underworld");
+        WorldCreator wc = new WorldCreator(name)
+                .environment(World.Environment.NETHER)
+                .generator(gen)
+                .biomeProvider(new UWGenerator.Biomes())
+                .seed(seed);
+        world = Bukkit.createWorld(wc);
+        if (world == null) {
+            getLogger().severe("Could not create the Underworld world");
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        world.setDifficulty(Difficulty.HARD);
+        world.getWorldBorder().setSize(getConfig().getDouble("border-size", 150000.0));
+        int sx = (int) Tower.FIELD_R + 15;
+        world.setSpawnLocation(sx, gen.surfaceY(sx, 0) + 1, 0);
+
+        boss = new Boss(this);
+        field = new Boss.FieldLock(this);
+        Events events = new Events(this);
+        getServer().getPluginManager().registerEvents(events, this);
+        getServer().getScheduler().runTaskTimer(this, () -> events.tickModes(), 20L, 2L);
+        getServer().getScheduler().runTaskTimer(this, boss, 40L, 1L);
+        getServer().getScheduler().runTaskTimer(this, () -> checkRefresh(), 600L, 600L);
+        getServer().getScheduler().runTaskTimer(this, field, 40L, 20L);
+        field.cleanupOnStart();
+
+        PluginCommand pc = getCommand("underworld");
+        if (pc != null) {
+            pc.setExecutor(this);
+            pc.setTabCompleter(this);
+        }
+    }
+
+    @Override
+    public void onDisable() {
+        if (boss != null) boss.removeBot();
+    }
+
+    private void loadData() {
+        dataFile = new File(getDataFolder(), "data.yml");
+        YamlConfiguration y = YamlConfiguration.loadConfiguration(dataFile);
+        bossKilled = y.getBoolean("boss-killed", false);
+        lockedFlag = y.getBoolean("locked", false);
+        lastRefresh = y.getLong("last-refresh", 0L);
+        refreshEpoch = y.getLong("refresh-epoch", 0L);
+    }
+
+    void saveData() {
+        YamlConfiguration y = new YamlConfiguration();
+        y.set("boss-killed", bossKilled);
+        y.set("locked", lockedFlag);
+        y.set("last-refresh", lastRefresh);
+        y.set("refresh-epoch", refreshEpoch);
+        try {
+            y.save(dataFile);
+        } catch (IOException ex) {
+            getLogger().warning("Could not save data.yml: " + ex.getMessage());
+        }
+    }
+
+    private void checkRefresh() {
+        long ms = (long) (getConfig().getDouble("tower-refresh-hours", 3.0) * 3600000L);
+        if (ms <= 0L) return;
+        if (System.currentTimeMillis() - lastRefresh >= ms) refreshTower();
+    }
+
+    void refreshTower() {
+        refreshEpoch++;
+        lastRefresh = System.currentTimeMillis();
+        bossKilled = false;
+        saveData();
+        field.unlock();
+        boss.removeBot();
+        Tower.restoreAll(world, refillKey, refreshEpoch, this);
+        for (Player p : world.getPlayers()) {
+            p.sendMessage(Component.text("Башня полностью восстановлена: блоки, сундуки и страж на месте.", NamedTextColor.DARK_AQUA));
+        }
+    }
+
+    Location entry(double x, double z) {
+        double b = getConfig().getDouble("border-size", 150000.0) / 2 - 20;
+        x = Math.max(-b, Math.min(b, x));
+        z = Math.max(-b, Math.min(b, z));
+        double lim = Tower.FIELD_R + 12;
+        double d = Math.hypot(x, z);
+        if (d < lim) {
+            if (d < 1) {
+                x = lim + 3;
+                z = 0;
+            } else {
+                x = x / d * (lim + 3);
+                z = z / d * (lim + 3);
+            }
+        }
+        int bx = (int) Math.floor(x);
+        int bz = (int) Math.floor(z);
+        return new Location(world, bx + 0.5, gen.surfaceY(bx, bz) + 1, bz + 0.5);
+    }
+
+    @Override
+    public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
+        if (!s.hasPermission("underworld.admin")) {
+            s.sendMessage("Нет прав.");
+            return true;
+        }
+        if (a.length == 0) {
+            s.sendMessage("/underworld <tp|tower|exit|totem|refresh|boss|reload>");
+            return true;
+        }
+        switch (a[0].toLowerCase()) {
+            case "tp":
+                if (s instanceof Player p) p.teleport(world.getSpawnLocation());
+                break;
+            case "tower":
+                if (s instanceof Player p) p.teleport(new Location(world, 0.5, Tower.GY + 1, 44.5));
+                break;
+            case "exit":
+                if (s instanceof Player p) p.teleport(Bukkit.getWorlds().get(0).getSpawnLocation());
+                break;
+            case "totem": {
+                Player t = a.length > 1 ? Bukkit.getPlayerExact(a[1]) : (s instanceof Player p ? p : null);
+                if (t == null) {
+                    s.sendMessage("Игрок не найден.");
+                } else {
+                    t.getInventory().addItem(Loot.totem());
+                    s.sendMessage("Тотем выдан: " + t.getName());
+                }
+                break;
+            }
+            case "refresh":
+            case "refill":
+                refreshTower();
+                s.sendMessage("Башня обновлена.");
+                break;
+            case "boss":
+                boss.forceSpawn();
+                s.sendMessage("Бот создан.");
+                break;
+            case "reload":
+                reloadConfig();
+                Loot.load(getConfig(), this);
+                boss.reloadType();
+                s.sendMessage("Конфиг перезагружен.");
+                break;
+            default:
+                s.sendMessage("/underworld <tp|tower|exit|totem|refresh|boss|reload>");
+        }
+        return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender s, Command c, String label, String[] a) {
+        List<String> out = new ArrayList<>();
+        if (a.length == 1) {
+            for (String o : new String[]{"tp", "tower", "exit", "totem", "refresh", "boss", "reload"}) {
+                if (o.startsWith(a[0].toLowerCase())) out.add(o);
+            }
+        }
+        return out;
+    }
+}

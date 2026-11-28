@@ -1,0 +1,283 @@
+import org.bukkit.Bukkit;
+import org.bukkit.Chunk;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.World;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockBurnEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.block.BlockFadeEvent;
+import org.bukkit.event.block.BlockFromToEvent;
+import org.bukkit.event.block.BlockIgniteEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.EntityResurrectEvent;
+import org.bukkit.event.player.PlayerBucketEmptyEvent;
+import org.bukkit.event.player.PlayerBucketFillEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.world.ChunkLoadEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+final class Events implements Listener {
+
+    private final UnderworldPlugin pl;
+    private final NamespacedKey procKey;
+    private final NamespacedKey prevKey;
+    private final Map<UUID, Boolean> lethalOurs = new HashMap<>();
+    private final Set<UUID> moving = new HashSet<>();
+    private final Set<UUID> switched = new HashSet<>();
+
+    Events(UnderworldPlugin pl) {
+        this.pl = pl;
+        this.procKey = new NamespacedKey(pl, "processed");
+        this.prevKey = new NamespacedKey(pl, "prevmode");
+    }
+
+    private boolean in(World w) {
+        return w != null && pl.world != null && w.equals(pl.world);
+    }
+
+    private boolean bypass(Player p) {
+        return p.hasPermission("underworld.bypass") || Loot.isTotem(p.getInventory().getItemInOffHand());
+    }
+
+    void tickModes() {
+        World w = pl.world;
+        if (w == null) return;
+        for (Player p : w.getPlayers()) {
+            if (p.hasPermission("underworld.bypass")) continue;
+            GameMode gm = p.getGameMode();
+            boolean totem = Loot.isTotem(p.getInventory().getItemInOffHand());
+            if (totem && gm == GameMode.ADVENTURE) {
+                p.setGameMode(GameMode.SURVIVAL);
+                switched.add(p.getUniqueId());
+            } else if (!totem && switched.contains(p.getUniqueId())) {
+                switched.remove(p.getUniqueId());
+                if (gm == GameMode.SURVIVAL) p.setGameMode(GameMode.ADVENTURE);
+            }
+        }
+    }
+
+    @EventHandler
+    public void onChunkLoad(ChunkLoadEvent e) {
+        if (!in(e.getWorld())) return;
+        Chunk c = e.getChunk();
+        PersistentDataContainer pdc = c.getPersistentDataContainer();
+        long epoch = pl.refreshEpoch;
+        if (!pdc.has(procKey, PersistentDataType.BYTE)) {
+            pdc.set(procKey, PersistentDataType.BYTE, (byte) 1);
+            Tower.process(c, false);
+            Dungeons.process(c, pl.gen, pl.seed, pl.getConfig().getDouble("dungeons.chance-per-chunk", 0.02));
+            pdc.set(pl.refillKey, PersistentDataType.LONG, epoch);
+        } else {
+            Long cur = pdc.get(pl.refillKey, PersistentDataType.LONG);
+            if (cur == null || cur.longValue() != epoch) {
+                if (Tower.process(c, true)) pdc.set(pl.refillKey, PersistentDataType.LONG, epoch);
+            }
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onMove(PlayerMoveEvent e) {
+        Location to = e.getTo();
+        if (to == null || to.getY() >= pl.enterY) return;
+        World w = to.getWorld();
+        if (w == null || w.getEnvironment() != World.Environment.NORMAL || pl.world == null) return;
+        Player p = e.getPlayer();
+        if (!moving.add(p.getUniqueId())) return;
+        final double x = to.getX();
+        final double z = to.getZ();
+        Bukkit.getScheduler().runTask(pl, () -> {
+            moving.remove(p.getUniqueId());
+            if (p.isOnline() && !in(p.getWorld())) p.teleport(pl.entry(x, z));
+        });
+    }
+
+    @EventHandler
+    public void onWorld(PlayerChangedWorldEvent e) {
+        Player p = e.getPlayer();
+        if (in(p.getWorld())) enter(p);
+        else if (in(e.getFrom())) leave(p);
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent e) {
+        if (in(e.getPlayer().getWorld())) enter(e.getPlayer());
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        lethalOurs.remove(e.getPlayer().getUniqueId());
+        moving.remove(e.getPlayer().getUniqueId());
+        switched.remove(e.getPlayer().getUniqueId());
+    }
+
+    private void enter(Player p) {
+        if (bypass(p)) return;
+        GameMode gm = p.getGameMode();
+        if (gm != GameMode.ADVENTURE) {
+            PersistentDataContainer pdc = p.getPersistentDataContainer();
+            if (!pdc.has(prevKey, PersistentDataType.STRING)) pdc.set(prevKey, PersistentDataType.STRING, gm.name());
+            p.setGameMode(GameMode.ADVENTURE);
+        }
+    }
+
+    private void leave(Player p) {
+        PersistentDataContainer pdc = p.getPersistentDataContainer();
+        String s = pdc.get(prevKey, PersistentDataType.STRING);
+        boolean sw = switched.remove(p.getUniqueId());
+        if (s == null) return;
+        pdc.remove(prevKey);
+        if (p.getGameMode() != GameMode.ADVENTURE && !sw) return;
+        try {
+            p.setGameMode(GameMode.valueOf(s));
+        } catch (IllegalArgumentException ignored) {
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBreak(BlockBreakEvent e) {
+        if (in(e.getBlock().getWorld()) && !bypass(e.getPlayer())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPlace(BlockPlaceEvent e) {
+        if (in(e.getBlock().getWorld()) && !bypass(e.getPlayer())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBucketEmpty(PlayerBucketEmptyEvent e) {
+        if (in(e.getBlock().getWorld()) && !bypass(e.getPlayer())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBucketFill(PlayerBucketFillEvent e) {
+        if (in(e.getBlock().getWorld()) && !bypass(e.getPlayer())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onExplode(EntityExplodeEvent e) {
+        if (in(e.getLocation().getWorld())) e.blockList().clear();
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBlockExplode(BlockExplodeEvent e) {
+        if (in(e.getBlock().getWorld())) e.blockList().clear();
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onChange(EntityChangeBlockEvent e) {
+        if (in(e.getBlock().getWorld())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onInteract(PlayerInteractEvent e) {
+        if (e.getAction() != Action.PHYSICAL || e.getClickedBlock() == null) return;
+        if (e.getClickedBlock().getType() == Material.FARMLAND && in(e.getClickedBlock().getWorld())) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onFade(BlockFadeEvent e) {
+        if (in(e.getBlock().getWorld())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onIgnite(BlockIgniteEvent e) {
+        if (in(e.getBlock().getWorld())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBurn(BlockBurnEvent e) {
+        if (in(e.getBlock().getWorld())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onFlow(BlockFromToEvent e) {
+        if (in(e.getBlock().getWorld())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onSpawn(CreatureSpawnEvent e) {
+        if (!in(e.getLocation().getWorld())) return;
+        if (pl.getConfig().getBoolean("natural-mobs", false)) return;
+        CreatureSpawnEvent.SpawnReason r = e.getSpawnReason();
+        if (r == CreatureSpawnEvent.SpawnReason.CUSTOM
+                || r == CreatureSpawnEvent.SpawnReason.COMMAND
+                || r == CreatureSpawnEvent.SpawnReason.SPAWNER_EGG) return;
+        e.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onDeath(EntityDeathEvent e) {
+        LivingEntity ent = e.getEntity();
+        if (!pl.boss.owns(ent)) return;
+        e.getDrops().clear();
+        e.setDroppedExp(0);
+        pl.boss.died(ent.getLocation());
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onBotHit(EntityDamageByEntityEvent e) {
+        if (pl.boss.owns(e.getEntity())) pl.boss.bot.onAttacked(e);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBotHurt(EntityDamageEvent e) {
+        if (pl.boss.owns(e.getEntity())) pl.boss.bot.markHurt();
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onDamage(EntityDamageEvent e) {
+        if (!(e.getEntity() instanceof Player p)) return;
+        if (p.getHealth() - e.getFinalDamage() > 0) return;
+        PlayerInventory inv = p.getInventory();
+        ItemStack main = inv.getItemInMainHand();
+        ItemStack used = main.getType() == Material.TOTEM_OF_UNDYING ? main : inv.getItemInOffHand();
+        lethalOurs.put(p.getUniqueId(), Loot.isTotem(used));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onResurrect(EntityResurrectEvent e) {
+        if (pl.boss.owns(e.getEntity())) {
+            pl.boss.bot.onTotemPop();
+            return;
+        }
+        if (!(e.getEntity() instanceof Player p)) return;
+        Boolean ours = lethalOurs.remove(p.getUniqueId());
+        if (ours == null || !ours) return;
+        Bukkit.getScheduler().runTask(pl, () -> {
+            p.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, 600, 0));
+            p.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, 600, 1));
+        });
+    }
+}
