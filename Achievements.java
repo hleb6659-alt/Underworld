@@ -26,7 +26,8 @@ final class Achievements {
             new Def("note", "Первая записка", "Прочитать записку из руин."),
             new Def("lore_master", "Хранитель историй", "Прочитать все записки."),
             new Def("totem", "Тотем Underworld", "Взять в руки Underworld totem."),
-            new Def("oathbinder", "Клятва нарушена", "Победить TheOathBinder.")
+            new Def("oathbinder", "Клятва нарушена", "Победить TheOathBinder."),
+            new Def("abyss", "Вырваться из бездны", "Выбраться из Underworld через бездну.")
     );
 
     private final NamespacedKey earnedKey;

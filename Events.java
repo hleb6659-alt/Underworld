@@ -7,6 +7,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -34,6 +35,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.persistence.PersistentDataContainer;
@@ -97,7 +99,8 @@ final class Events implements Listener {
         if (!pdc.has(procKey, PersistentDataType.BYTE)) {
             pdc.set(procKey, PersistentDataType.BYTE, (byte) 1);
             Tower.process(c, false);
-            Dungeons.process(c, pl.gen, pl.seed, pl.getConfig().getDouble("dungeons.chance-per-chunk", 0.02));
+            Dungeons.process(c, pl.gen, pl.seed, pl.getConfig().getDouble("dungeons.chance-per-chunk", 0.015),
+                    pl.getConfig().getDouble("dungeons.guard-chance", 0.5));
             pdc.set(pl.refillKey, PersistentDataType.LONG, epoch);
         } else {
             Long cur = pdc.get(pl.refillKey, PersistentDataType.LONG);
@@ -110,17 +113,39 @@ final class Events implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onMove(PlayerMoveEvent e) {
         Location to = e.getTo();
-        if (to == null || to.getY() >= pl.enterY) return;
+        if (to == null || pl.world == null) return;
         World w = to.getWorld();
-        if (w == null || w.getEnvironment() != World.Environment.NORMAL || pl.world == null) return;
+        if (w == null) return;
         Player p = e.getPlayer();
-        if (!moving.add(p.getUniqueId())) return;
         final double x = to.getX();
         final double z = to.getZ();
+        if (in(w)) {
+            if (to.getY() < 3.0 && moving.add(p.getUniqueId())) {
+                Bukkit.getScheduler().runTask(pl, () -> {
+                    moving.remove(p.getUniqueId());
+                    if (p.isOnline() && in(p.getWorld())) pl.leaveByAbyss(p, x, z);
+                });
+            }
+            return;
+        }
+        if (to.getY() >= pl.enterY || w.getEnvironment() != World.Environment.NORMAL) return;
+        if (!moving.add(p.getUniqueId())) return;
         Bukkit.getScheduler().runTask(pl, () -> {
             moving.remove(p.getUniqueId());
-            if (p.isOnline() && !in(p.getWorld())) p.teleport(pl.entry(x, z));
+            if (p.isOnline() && !in(p.getWorld())) {
+                p.teleport(pl.fallEntry(x, z));
+                p.setFallDistance(0f);
+                pl.fall.start(p);
+            }
         });
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onFall(EntityDamageEvent e) {
+        if (e.getCause() != EntityDamageEvent.DamageCause.FALL || !(e.getEntity() instanceof Player p)) return;
+        if (!pl.fall.falling(p)) return;
+        e.setCancelled(true);
+        pl.fall.stop(p);
     }
 
     @EventHandler
@@ -243,7 +268,10 @@ final class Events implements Listener {
     @EventHandler
     public void onDeath(EntityDeathEvent e) {
         LivingEntity ent = e.getEntity();
-        if (!pl.boss.owns(ent)) return;
+        if (!pl.boss.owns(ent)) {
+            pl.mobs.handleDeath(e);
+            return;
+        }
         e.getDrops().clear();
         e.setDroppedExp(0);
         Location at = ent.getLocation();
@@ -257,12 +285,22 @@ final class Events implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onBotHit(EntityDamageByEntityEvent e) {
-        if (pl.boss.owns(e.getEntity())) pl.boss.bot.onAttacked(e);
+        if (pl.boss.owns(e.getEntity())) {
+            pl.boss.bot.onAttacked(e);
+            return;
+        }
+        PvpBot b = pl.mobs.find(e.getEntity());
+        if (b != null) b.onAttacked(e);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onBotHurt(EntityDamageEvent e) {
-        if (pl.boss.owns(e.getEntity())) pl.boss.bot.markHurt();
+        if (pl.boss.owns(e.getEntity())) {
+            pl.boss.bot.markHurt();
+            return;
+        }
+        PvpBot b = pl.mobs.find(e.getEntity());
+        if (b != null) b.markHurt();
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -279,6 +317,11 @@ final class Events implements Listener {
     public void onResurrect(EntityResurrectEvent e) {
         if (pl.boss.owns(e.getEntity())) {
             pl.boss.bot.onTotemPop();
+            return;
+        }
+        PvpBot mob = pl.mobs.find(e.getEntity());
+        if (mob != null) {
+            mob.onTotemPop();
             return;
         }
         if (!(e.getEntity() instanceof Player p)) return;
@@ -306,5 +349,27 @@ final class Events implements Listener {
         if (a != Action.RIGHT_CLICK_AIR && a != Action.RIGHT_CLICK_BLOCK) return;
         int idx = Notes.index(e.getItem());
         if (idx >= 0) pl.ach.noteRead(e.getPlayer(), idx);
+    }
+
+    @EventHandler
+    public void onHorn(PlayerInteractEvent e) {
+        Action a = e.getAction();
+        if (a != Action.RIGHT_CLICK_AIR && a != Action.RIGHT_CLICK_BLOCK) return;
+        if (e.useItemInHand() == Event.Result.DENY) return;
+        ItemStack item = e.getItem();
+        final EquipmentSlot hand = e.getHand();
+        if (hand == null || !Horn.is(item)) return;
+        final Player p = e.getPlayer();
+        if (a == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null
+                && e.getClickedBlock().getType().isInteractable() && !p.isSneaking()) return;
+        pl.mobs.scheduleSummon(p);
+        Bukkit.getScheduler().runTaskLater(pl, () -> {
+            ItemStack cur = p.getInventory().getItem(hand);
+            if (Horn.is(cur)) {
+                if (cur.getAmount() > 1) cur.setAmount(cur.getAmount() - 1);
+                else p.getInventory().setItem(hand, null);
+            }
+            p.setCooldown(Material.GOAT_HORN, 0);
+        }, 2L);
     }
 }

@@ -30,6 +30,10 @@ public final class UnderworldPlugin extends JavaPlugin implements TabExecutor {
     Wifies wifies;
     Ambience ambience;
     Achievements ach;
+    Mobs mobs;
+    Encounters encounters;
+    Guards guards;
+    Fall fall;
     boolean bossKilled;
     boolean lockedFlag;
     long lastRefresh;
@@ -43,6 +47,7 @@ public final class UnderworldPlugin extends JavaPlugin implements TabExecutor {
         seed = getConfig().getLong("seed", 7351829L);
         enterY = getConfig().getDouble("enter-y", -64.0);
         Loot.load(getConfig(), this);
+        Guards.key = new NamespacedKey(this, "dungeon");
         refillKey = new NamespacedKey(this, "refill");
         loadData();
         if (lastRefresh == 0L) {
@@ -74,12 +79,21 @@ public final class UnderworldPlugin extends JavaPlugin implements TabExecutor {
         field = new Boss.FieldLock(this);
         wifies = new Wifies(this);
         wifies.reload();
+        mobs = new Mobs(this);
+        mobs.reload();
+        encounters = new Encounters(this);
+        guards = new Guards(this);
+        fall = new Fall(this);
         Events events = new Events(this);
         getServer().getPluginManager().registerEvents(events, this);
         getServer().getScheduler().runTaskTimer(this, () -> events.tickModes(), 20L, 2L);
         getServer().getScheduler().runTaskTimer(this, boss, 40L, 1L);
         getServer().getScheduler().runTaskTimer(this, wifies, 60L, 1L);
         getServer().getScheduler().runTaskTimer(this, ambience, 100L, 20L);
+        getServer().getScheduler().runTaskTimer(this, mobs, 40L, 1L);
+        getServer().getScheduler().runTaskTimer(this, encounters, 200L, 20L);
+        getServer().getScheduler().runTaskTimer(this, guards, 100L, 20L);
+        getServer().getScheduler().runTaskTimer(this, fall, 40L, 1L);
         getServer().getScheduler().runTaskTimer(this, () -> checkRefresh(), 600L, 600L);
         getServer().getScheduler().runTaskTimer(this, field, 40L, 20L);
         field.cleanupOnStart();
@@ -97,6 +111,9 @@ public final class UnderworldPlugin extends JavaPlugin implements TabExecutor {
     public void onDisable() {
         if (boss != null) boss.removeBot();
         if (wifies != null) wifies.dispose();
+        if (encounters != null) encounters.clear();
+        if (guards != null) guards.clear();
+        if (mobs != null) mobs.clearAll();
     }
 
     private void loadData() {
@@ -157,7 +174,38 @@ public final class UnderworldPlugin extends JavaPlugin implements TabExecutor {
         }
         int bx = (int) Math.floor(x);
         int bz = (int) Math.floor(z);
+        for (int i = 0; i < 8 && (gen.nearAbyss(bx, bz, 45) || gen.lowered(bx, bz) > 6); i++) {
+            bx += 90;
+        }
         return new Location(world, bx + 0.5, gen.surfaceY(bx, bz) + 1, bz + 0.5);
+    }
+
+    Location fallEntry(double x, double z) {
+        Location base = entry(x, z);
+        return new Location(world, base.getX(), getConfig().getDouble("fall.start-y", 244.0), base.getZ());
+    }
+
+    void leaveByAbyss(Player p, double x, double z) {
+        String name = getConfig().getString("overworld-name", "");
+        World ow = name.isEmpty() ? null : Bukkit.getWorld(name);
+        if (ow == null) {
+            for (World w : Bukkit.getWorlds()) {
+                if (w.getEnvironment() == World.Environment.NORMAL) {
+                    ow = w;
+                    break;
+                }
+            }
+        }
+        if (ow == null) return;
+        int bx = (int) Math.floor(x);
+        int bz = (int) Math.floor(z);
+        Location to = new Location(ow, bx + 0.5, ow.getHighestBlockYAt(bx, bz) + 1, bz + 0.5);
+        if (!ow.getWorldBorder().isInside(to)) to = ow.getSpawnLocation();
+        p.teleport(to);
+        p.setFallDistance(0f);
+        fall.stop(p);
+        ach.give(p, "abyss");
+        p.sendMessage(Component.text("Ты вырвался из Underworld.", NamedTextColor.DARK_AQUA));
     }
 
     @Override
@@ -172,7 +220,7 @@ public final class UnderworldPlugin extends JavaPlugin implements TabExecutor {
             return true;
         }
         if (a.length == 0) {
-            s.sendMessage("/underworld <tp|tower|exit|totem|refresh|boss|wifies|reload>");
+            s.sendMessage("/underworld <tp|tower|exit|totem|refresh|boss|wifies|band|rare|reload>");
             return true;
         }
         switch (a[0].toLowerCase()) {
@@ -211,15 +259,30 @@ public final class UnderworldPlugin extends JavaPlugin implements TabExecutor {
                     s.sendMessage("Только для игрока в Underworld.");
                 }
                 break;
+            case "band":
+                if (s instanceof Player p && p.getWorld().equals(world)) {
+                    s.sendMessage(encounters.forceBand(p) ? "Толпа создана." : "Не нашёл подходящее место.");
+                } else {
+                    s.sendMessage("Только для игрока в Underworld.");
+                }
+                break;
+            case "rare":
+                if (s instanceof Player p && p.getWorld().equals(world)) {
+                    s.sendMessage(encounters.forceRare(p) ? "Враждебный бот создан." : "Не нашёл подходящее место.");
+                } else {
+                    s.sendMessage("Только для игрока в Underworld.");
+                }
+                break;
             case "reload":
                 reloadConfig();
                 Loot.load(getConfig(), this);
                 boss.reloadType();
                 wifies.reload();
+                mobs.reload();
                 s.sendMessage("Конфиг перезагружен.");
                 break;
             default:
-                s.sendMessage("/underworld <tp|tower|exit|totem|refresh|boss|wifies|reload>");
+                s.sendMessage("/underworld <tp|tower|exit|totem|refresh|boss|wifies|band|rare|reload>");
         }
         return true;
     }
@@ -228,7 +291,7 @@ public final class UnderworldPlugin extends JavaPlugin implements TabExecutor {
     public List<String> onTabComplete(CommandSender s, Command c, String label, String[] a) {
         List<String> out = new ArrayList<>();
         if (a.length == 1) {
-            for (String o : new String[]{"tp", "tower", "exit", "totem", "refresh", "boss", "wifies", "reload"}) {
+            for (String o : new String[]{"tp", "tower", "exit", "totem", "refresh", "boss", "wifies", "band", "rare", "reload"}) {
                 if (o.startsWith(a[0].toLowerCase())) out.add(o);
             }
         }

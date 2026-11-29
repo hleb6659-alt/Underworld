@@ -7,7 +7,7 @@ description: Underworld By Prime
 commands:
   underworld:
     description: Underworld
-    usage: /underworld <tp|tower|exit|totem|refresh|boss|wifies|reload>
+    usage: /underworld <tp|tower|exit|totem|refresh|boss|wifies|band|rare|reload>
     aliases: [uw]
   uwach:
     description: Достижения Underworld

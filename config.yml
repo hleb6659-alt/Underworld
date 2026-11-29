@@ -3,9 +3,23 @@ seed: 7351829
 enter-y: -64.0
 border-size: 150000
 natural-mobs: false
+# Название обычного мира, куда возвращает бездна (пусто = первый обычный мир)
+overworld-name: ""
 
 dungeons:
-  chance-per-chunk: 0.02
+  chance-per-chunk: 0.015
+  guard-chance: 0.5
+
+guard:
+  gapples: 12
+  aggro-range: 28.0
+  lifetime-seconds: 600
+  # свой список ников охраны и толпы (пусто = встроенный список)
+  nicks: []
+
+fall:
+  start-y: 244
+  speed: 0.8
 
 tower-refresh-hours: 3
 
@@ -19,6 +33,7 @@ boss:
   pearls: 0
   totems: 1
   eat-health: 14
+  enchanted-eat-health: 6
   lifetime-seconds: 0
   path-max-nodes: 600
   idle-despawn-seconds: 120
@@ -40,56 +55,182 @@ wifies:
   watch-seconds: 3
   run-speed: 0.30
 
+encounters:
+  check-seconds: 30
+
+# Редкая пассивная толпа: ParrotX2 в золотой броне и 10 игроков
+band:
+  enabled: true
+  chance: 0.01
+  cooldown-minutes: 30
+  members: 10
+  stay-seconds: 75
+  fight-seconds: 240
+
+# Очень редкие враждебные: FlameFrags или невидимый игрок в аметистовой отделке Ward
+rare:
+  enabled: true
+  chance: 0.002
+  cooldown-minutes: 60
+  duration-seconds: 180
+  warden-gapples: 12
+
 ambience:
   enabled: true
   particles: true
   sound-chance: 0.03
   darkness-chance: 0.0005
+  whisper-chance: 0.0006
 
-# формат: МАТЕРИАЛ мин макс шанс%
+# Рог Call и боты из CallBot (рог выпадает редко из сундуков башни, одноразовый)
+callbot:
+  bot-delay-ticks: 60
+  fly-speed: 0.9
+  enemy-range: 100
+  path-max-nodes: 600
+  lifetime-seconds: 900
+  idle-despawn-seconds: 120
+  melee-reach: 2.5
+  gapples: 15
+  enchanted-gapples: 1
+  eat-health: 12.0
+  enchanted-eat-health: 6.0
+  pearls: 6
+  totems: 1
+  cart-cooldown-seconds: 4
+  xbow-chance: 0.30
+  cart-explosion-power: 4.0
+  cart-block-damage: false
+  bots:
+    theo:
+      enabled: true
+      name: TheoBaldTheBird
+      skin: TheoBaldTheBird
+      chance: 50
+      enchanted-gapples: 5
+    wemmbu:
+      enabled: true
+      name: Wemmbu
+      skin: Wemmbu
+      chance: 50
+      gapples: 10
+      enchanted-gapples: 3
+      pearls: 16
+      wind-charges: 128
+      fireworks: 32
+      totems: 1
+    flamefrags:
+      enabled: true
+      name: FlameFrags
+      skin: FlameFrags
+      chance: 50
+      gapples: 50
+      enchanted-gapples: 5
+      pearls: 8
+      reach: 2.8
+    parrotx2:
+      enabled: true
+      name: ParrotX2
+      skin: ParrotX2
+      chance: 50
+      gapples: 45
+      enchanted-gapples: 7
+      pearls: 12
+      wind-charges: 128
+
+# формат: МАТЕРИАЛ мин макс шанс%   (NOTE = записка, HORN = рог Call)
 loot:
   dungeon:
-    - COBWEB 2 6 100
-    - GOLDEN_APPLE 1 3 100
-    - DIAMOND 1 2 15
-    - SILENCE_ARMOR_TRIM_SMITHING_TEMPLATE 1 3 10
+    - COBWEB 2 6 65
+    - STRING 4 9 60
+    - GUNPOWDER 8 16 50
+    - DEEPSLATE 3 10 55
+    - GOLDEN_APPLE 1 3 45
+    - GOLD_INGOT 3 7 50
+    - IRON_INGOT 2 6 55
+    - COPPER_INGOT 4 12 45
+    - COAL 5 12 45
+    - BONE 3 8 55
+    - ROTTEN_FLESH 4 10 40
+    - ARROW 8 20 40
+    - BREAD 2 5 35
+    - COOKED_BEEF 2 4 30
+    - SOUL_TORCH 6 14 30
+    - CANDLE 1 3 25
+    - REDSTONE 4 10 30
+    - LAPIS_LAZULI 3 8 25
+    - EMERALD 1 3 15
+    - AMETHYST_SHARD 2 6 20
+    - EXPERIENCE_BOTTLE 1 4 25
+    - FLINT 3 7 25
+    - LEATHER 2 5 25
+    - OBSIDIAN 2 5 12
+    - SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE 1 2 10
+    - DIAMOND 1 2 8
+    - SILENCE_ARMOR_TRIM_SMITHING_TEMPLATE 1 1 5
+    - NETHERITE_SCRAP 1 1 4
+    - ENDER_PEARL 1 2 8
+    - SOUL_LANTERN 1 2 15
+    - ECHO_SHARD 1 1 2
+    - NOTE 1 1 15
+  # данжи с охранником: лут лучше
+  guarded:
+    - COBWEB 2 6 70
+    - STRING 4 9 60
+    - GUNPOWDER 8 16 60
+    - DEEPSLATE 3 10 55
+    - GOLDEN_APPLE 1 4 65
+    - GOLD_INGOT 4 9 65
+    - IRON_INGOT 3 8 65
+    - COPPER_INGOT 6 16 50
+    - COAL 6 14 45
+    - BONE 3 8 45
+    - ARROW 12 28 45
+    - COOKED_BEEF 3 6 40
+    - REDSTONE 6 14 40
+    - LAPIS_LAZULI 4 12 40
+    - EMERALD 2 5 35
+    - AMETHYST_SHARD 3 8 30
+    - EXPERIENCE_BOTTLE 3 8 40
+    - OBSIDIAN 3 7 25
+    - SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE 1 2 20
+    - DIAMOND 1 2 22
+    - SILENCE_ARMOR_TRIM_SMITHING_TEMPLATE 1 2 12
     - NETHERITE_SCRAP 1 2 10
-    - GOLD_INGOT 3 7 100
-    - STRING 4 9 100
-    - GUNPOWDER 8 16 100
-    - DEEPSLATE 3 10 100
-    - WARD_ARMOR_TRIM_SMITHING_TEMPLATE 1 2 20
-    - OBSIDIAN 3 7 20
-    - BONE 3 8 40
-    - IRON_INGOT 2 6 35
-    - ARROW 8 20 35
-    - ENDER_PEARL 1 2 15
-    - EXPERIENCE_BOTTLE 2 6 30
+    - ENDER_PEARL 1 3 20
     - SOUL_LANTERN 1 2 20
     - ECHO_SHARD 1 1 5
-    - NOTE 1 1 15
+    - ENCHANTED_BOOK 1 1 25
+    - NOTE 1 1 25
   tower:
-    - DIAMOND 2 5 55
-    - NETHERITE_SCRAP 1 3 40
-    - NETHERITE_INGOT 1 1 8
+    - DIAMOND 2 5 45
+    - NETHERITE_SCRAP 1 3 30
+    - NETHERITE_INGOT 1 1 5
     - ENCHANTED_GOLDEN_APPLE 1 2 10
-    - GOLDEN_APPLE 3 8 80
-    - GOLD_INGOT 6 14 70
+    - GOLDEN_APPLE 3 8 60
+    - GOLD_INGOT 6 14 55
     - GOLD_BLOCK 2 3 15
     - LAPIS_LAZULI 8 26 40
     - BOOK 12 15 30
     - ENCHANTED_BOOK 1 2 50
     - DIAMOND_BLOCK 1 1 10
     - SNOUT_ARMOR_TRIM_SMITHING_TEMPLATE 3 5 30
-    - SILENCE_ARMOR_TRIM_SMITHING_TEMPLATE 1 2 25
-    - WARD_ARMOR_TRIM_SMITHING_TEMPLATE 1 2 35
-    - NETHERITE_UPGRADE_SMITHING_TEMPLATE 1 1 10
-    - OBSIDIAN 6 16 50
-    - ENDER_PEARL 2 6 40
-    - EXPERIENCE_BOTTLE 8 20 50
-    - GUNPOWDER 12 24 50
-    - COBWEB 4 10 40
-    - DEEPSLATE 8 24 50
-    - ECHO_SHARD 1 2 12
-    - IRON_INGOT 6 14 45
+    - SILENCE_ARMOR_TRIM_SMITHING_TEMPLATE 1 2 18
+    - SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE 1 2 22
+    - WARD_ARMOR_TRIM_SMITHING_TEMPLATE 1 2 22
+    - NETHERITE_UPGRADE_SMITHING_TEMPLATE 1 1 7
+    - OBSIDIAN 6 16 40
+    - ENDER_PEARL 2 6 30
+    - EXPERIENCE_BOTTLE 8 20 40
+    - GUNPOWDER 12 24 45
+    - COBWEB 4 10 35
+    - DEEPSLATE 8 24 45
+    - ECHO_SHARD 1 2 8
+    - IRON_INGOT 6 14 50
+    - COPPER_INGOT 8 20 45
+    - EMERALD 3 8 35
+    - AMETHYST_SHARD 6 16 35
+    - GOLDEN_CARROT 4 10 30
+    - ARROW 16 40 35
     - NOTE 1 1 30
+    - HORN 1 1 0.5

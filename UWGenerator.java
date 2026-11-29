@@ -93,7 +93,7 @@ final class UWGenerator extends ChunkGenerator {
     }
 
     private final long seed;
-    private final Noise n1, n2, n3, n4;
+    private final Noise n1, n2, n3, n4, n5, n6;
 
     UWGenerator(long seed) {
         this.seed = seed;
@@ -101,6 +101,8 @@ final class UWGenerator extends ChunkGenerator {
         n2 = new Noise(seed * 31 + 7);
         n3 = new Noise(seed * 131 + 11);
         n4 = new Noise(seed * 257 + 13);
+        n5 = new Noise(seed * 523 + 17);
+        n6 = new Noise(seed * 977 + 19);
     }
 
     private static double smooth(double t) {
@@ -115,6 +117,44 @@ final class UWGenerator extends ChunkGenerator {
         z *= 0xD6E8FEB86659FD93L;
         z ^= z >>> 32;
         return z & Long.MAX_VALUE;
+    }
+
+    private static final int ACELL = 900;
+
+    private double[] abyss(int a, int b) {
+        long m = mix(a, b, 911);
+        if (m % 100 >= 55) return null;
+        double px = (double) a * ACELL + 150 + (m >> 8) % 600;
+        double pz = (double) b * ACELL + 150 + (m >> 20) % 600;
+        if (Math.hypot(px, pz) < 400) return null;
+        return new double[]{px, pz};
+    }
+
+    boolean nearAbyss(int x, int z, double radius) {
+        int a = Math.floorDiv(x, ACELL);
+        int b = Math.floorDiv(z, ACELL);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                double[] c = abyss(a + dx, b + dz);
+                if (c != null && Math.hypot(x - c[0], z - c[1]) <= radius) return true;
+            }
+        }
+        return false;
+    }
+
+    boolean isShaft(int x, int z) {
+        return nearAbyss(x, z, 4.5);
+    }
+
+    private double mega(int x, int z) {
+        double c = Math.abs(n5.noise(x * 0.0012 + 17.3, z * 0.0012));
+        double wall = 1 - smooth((c - 0.07) / 0.008);
+        if (wall <= 0) return 0;
+        wall *= smooth(n4.noise(x * 0.0007 + 233.1, z * 0.0007) / 0.12);
+        if (wall <= 0) return 0;
+        double r = n6.noise(x * 0.0016 + 91.7, z * 0.0016);
+        double ramp = smooth((r - 0.25) / 0.35);
+        return 34 * wall * (1 - ramp);
     }
 
     private double carve(int x, int z) {
@@ -138,6 +178,17 @@ final class UWGenerator extends ChunkGenerator {
                 if (t > 0) dep = Math.max(dep, depth * smooth(t));
             }
         }
+        dep = Math.max(dep, mega(x, z));
+        int ab = Math.floorDiv(x, ACELL);
+        int bb = Math.floorDiv(z, ACELL);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                double[] ac = abyss(ab + dx, bb + dz);
+                if (ac == null) continue;
+                double t = 1 - Math.hypot(x - ac[0], z - ac[1]) / 34.0;
+                if (t > 0) dep = Math.max(dep, 18 * smooth(t));
+            }
+        }
         return dep;
     }
 
@@ -154,7 +205,7 @@ final class UWGenerator extends ChunkGenerator {
         double h = 62 + 14 * n1.fbm(x * 0.006 + 0.5, z * 0.006, 4) + 4 * n2.fbm(x * 0.03, z * 0.03, 2);
         h -= carve(x, z);
         h = Tower.GY * (1 - w) + h * w;
-        if (h < 25) h = 25;
+        if (h < 20) h = 20;
         if (h > 110) h = 110;
         return (int) Math.round(h);
     }
@@ -178,6 +229,10 @@ final class UWGenerator extends ChunkGenerator {
             for (int z = 0; z < 16; z++) {
                 int wx = cx * 16 + x;
                 int wz = cz * 16 + z;
+                if (isShaft(wx, wz)) {
+                    data.setRegion(x, maxY - 5, z, x + 1, maxY, z + 1, Material.BEDROCK);
+                    continue;
+                }
                 int s = surfaceY(wx, wz);
                 Material top = topMaterial(wx, wz);
                 Material sub = top == Material.SOUL_SAND || top == Material.SOUL_SOIL ? Material.SOUL_SOIL

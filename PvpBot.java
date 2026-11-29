@@ -66,16 +66,35 @@ public abstract class PvpBot {
         this.manager = manager;
         this.type = type;
         this.summoner = summoner;
-        this.gapples = plugin.getConfig().getInt("boss.gapples", 15);
-        this.eapples = plugin.getConfig().getInt("boss.enchanted-gapples", 1);
-        this.pearls = plugin.getConfig().getInt("boss.pearls", 6);
-        this.totemsLeft = plugin.getConfig().getInt("boss.totems", 1);
+        this.gapples = plugin.getConfig().getInt(root() + "gapples", 15);
+        this.eapples = plugin.getConfig().getInt(root() + "enchanted-gapples", 1);
+        this.pearls = plugin.getConfig().getInt(root() + "pearls", 6);
+        this.totemsLeft = plugin.getConfig().getInt(root() + "totems", 1);
+    }
+
+    protected boolean aggressive = true;
+
+    protected String root() {
+        return "callbot.";
+    }
+
+    protected int lifeSeconds() {
+        return plugin.getConfig().getInt(root() + "lifetime-seconds", 900);
+    }
+
+    protected double enemyRange() {
+        return plugin.getConfig().getDouble(root() + "enemy-range", 100);
+    }
+
+    public void provoke(Player p) {
+        aggressive = true;
+        target = p;
     }
 
     protected abstract boolean specialTick(double dist);
 
     protected double reach() {
-        return plugin.getConfig().getDouble("boss.melee-reach", 2.5);
+        return plugin.getConfig().getDouble(root() + "melee-reach", 2.5);
     }
 
     protected double preferredRange() {
@@ -261,7 +280,7 @@ public abstract class PvpBot {
         if (!isAlive()) {
             return;
         }
-        int life = plugin.getConfig().getInt("boss.lifetime-seconds", 900) * 20;
+        int life = lifeSeconds() * 20;
         if (life > 0 && age > life) {
             dispose();
             return;
@@ -277,6 +296,10 @@ public abstract class PvpBot {
     }
 
     private void retarget() {
+        if (!aggressive) {
+            target = null;
+            return;
+        }
         Location me = entity.getLocation();
         Player best = null;
         double bestD = Double.MAX_VALUE;
@@ -285,7 +308,7 @@ public abstract class PvpBot {
                 continue;
             }
             double d = p.getLocation().distanceSquared(me);
-            double range = plugin.getConfig().getDouble("boss.enemy-range", 100);
+            double range = enemyRange();
             if (d > range * range) {
                 continue;
             }
@@ -318,7 +341,7 @@ public abstract class PvpBot {
             state = State.LANDING;
             return;
         }
-        double speed = plugin.getConfig().getDouble("boss.fly-speed", 0.9);
+        double speed = plugin.getConfig().getDouble(root() + "fly-speed", 0.9);
         double wantY = tl.getY() + 2 + Math.min(40, dh * 0.5);
         double vy = clamp((wantY - pos.getY()) * 0.2, -0.7, 0.5);
         Vector v = new Vector(dx / dh * speed, vy, dz / dh * speed);
@@ -421,7 +444,7 @@ public abstract class PvpBot {
         if (!pearlReady()) {
             return;
         }
-        boolean low = entity.getHealth() <= plugin.getConfig().getDouble("boss.eat-health", 12.0);
+        boolean low = entity.getHealth() <= plugin.getConfig().getDouble(root() + "eat-health", 12.0);
         if (low) {
             if ((gapples > 0 || eapples > 0) && dist < 14) {
                 Location esc = pickEscape();
@@ -563,10 +586,10 @@ public abstract class PvpBot {
             return;
         }
         double hp = entity.getHealth();
-        if (eapples > 0 && hp <= plugin.getConfig().getDouble("boss.enchanted-eat-health", 6.0)) {
+        if (eapples > 0 && hp <= plugin.getConfig().getDouble(root() + "enchanted-eat-health", 6.0)) {
             eapples--;
             eatingEnchanted = true;
-        } else if (gapples > 0 && hp <= plugin.getConfig().getDouble("boss.eat-health", 12.0)) {
+        } else if (gapples > 0 && hp <= plugin.getConfig().getDouble(root() + "eat-health", 12.0)) {
             gapples--;
             eatingEnchanted = false;
         } else {
@@ -666,7 +689,7 @@ public abstract class PvpBot {
         Player owner = Bukkit.getPlayer(summoner);
         if (owner == null || !owner.isOnline() || owner.getWorld() != entity.getWorld()) {
             holdStill();
-            if (++idleTicks > plugin.getConfig().getInt("boss.idle-despawn-seconds", 120) * 20) {
+            if (++idleTicks > plugin.getConfig().getInt(root() + "idle-despawn-seconds", 120) * 20) {
                 dispose();
             }
             return;
@@ -735,7 +758,7 @@ public abstract class PvpBot {
         }
         if (--repathCd <= 0) {
             List<Vector> found = PathFinder.find(entity.getWorld(), pos, goal.getLocation(),
-                    plugin.getConfig().getInt("boss.path-max-nodes", 600));
+                    plugin.getConfig().getInt(root() + "path-max-nodes", 600));
             path.clear();
             path.addAll(found);
             repathCd = 15;

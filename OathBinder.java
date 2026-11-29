@@ -13,6 +13,11 @@ final class OathBinder extends PvpBot {
 
     private int homeTicks;
 
+    @Override
+    protected String root() {
+        return "boss.";
+    }
+
     OathBinder(UnderworldPlugin plugin, Bots manager, BotType type, UUID summoner) {
         super(plugin, manager, type, summoner);
         helmet = armor(Material.NETHERITE_HELMET, true);
@@ -24,7 +29,10 @@ final class OathBinder extends PvpBot {
         sword.editMeta(m -> m.setUnbreakable(true));
         weapon = sword;
         meleeDamage = 11.0;
+        gapples = plugin.getConfig().getInt("boss.gapples", 35);
         eapples = 0;
+        pearls = plugin.getConfig().getInt("boss.pearls", 0);
+        totemsLeft = plugin.getConfig().getInt("boss.totems", 1);
     }
 
     private static ItemStack armor(Material m, boolean trim) {

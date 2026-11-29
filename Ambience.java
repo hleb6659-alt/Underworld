@@ -1,3 +1,6 @@
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Particle;
@@ -12,6 +15,11 @@ import org.bukkit.potion.PotionEffectType;
 import java.util.Random;
 
 final class Ambience implements Runnable {
+
+    private static final String[] WHISPERS = {
+            "Ты слышишь шаги позади.", "Здесь нельзя долго стоять.", "Не оглядывайся.",
+            "Кто-то ждёт у башни.", "Тебя уже заметили.", "Земля дышит."
+    };
 
     private final UnderworldPlugin pl;
     private final Random random = new Random();
@@ -29,6 +37,7 @@ final class Ambience implements Runnable {
         boolean particles = c.getBoolean("ambience.particles", true);
         double soundChance = c.getDouble("ambience.sound-chance", 0.03);
         double darkChance = c.getDouble("ambience.darkness-chance", 0.0005);
+        double whisperChance = c.getDouble("ambience.whisper-chance", 0.0006);
         for (Player p : w.getPlayers()) {
             if (p.isDead()) continue;
             Location loc = p.getLocation();
@@ -51,6 +60,12 @@ final class Ambience implements Runnable {
                 }
             }
             if (random.nextDouble() < soundChance) playRandom(p);
+            if (pl.gen.lowered(bx, bz) > 14 && loc.getY() < pl.gen.surfaceY(bx, bz) + 3 && random.nextDouble() < 0.4) {
+                p.playSound(loc, Sound.ENTITY_WARDEN_HEARTBEAT, SoundCategory.AMBIENT, 0.5f, 0.8f);
+            }
+            if (random.nextDouble() < whisperChance) {
+                p.sendActionBar(Component.text(WHISPERS[random.nextInt(WHISPERS.length)], NamedTextColor.DARK_GRAY, TextDecoration.ITALIC));
+            }
             if (random.nextDouble() < darkChance) {
                 p.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 120, 0, false, false));
                 p.playSound(loc, Sound.ENTITY_WARDEN_NEARBY_CLOSE, SoundCategory.AMBIENT, 0.6f, 0.8f);
