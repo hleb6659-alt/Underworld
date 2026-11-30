@@ -275,14 +275,14 @@ public final class UnderworldPlugin extends JavaPlugin implements TabExecutor {
                 break;
             case "abyss":
                 if (s instanceof Player p && p.getWorld().equals(world)) {
-                    double[] c = gen.nearestAbyss(p.getLocation().getBlockX(), p.getLocation().getBlockZ());
-                    if (c == null) {
+                    double[] ab = gen.nearestAbyss(p.getLocation().getBlockX(), p.getLocation().getBlockZ());
+                    if (ab == null) {
                         s.sendMessage("Бездна рядом не найдена.");
                     } else {
-                        int bx = (int) c[0] + 38;
-                        int bz = (int) c[1];
+                        int bx = (int) ab[0] + 38;
+                        int bz = (int) ab[1];
                         p.teleport(new Location(world, bx + 0.5, gen.surfaceY(bx, bz) + 1, bz + 0.5));
-                        s.sendMessage("Воронка бездны в центре: " + (int) c[0] + " " + (int) c[1]);
+                        s.sendMessage("Воронка бездны в центре: " + (int) ab[0] + " " + (int) ab[1]);
                     }
                 } else {
                     s.sendMessage("Только для игрока в Underworld.");

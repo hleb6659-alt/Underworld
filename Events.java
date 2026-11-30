@@ -1,3 +1,5 @@
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.GameMode;
@@ -24,6 +26,8 @@ import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityMountEvent;
+import org.bukkit.event.vehicle.VehicleEnterEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityResurrectEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
@@ -339,8 +343,16 @@ final class Events implements Listener {
         if (!(e.getPlayer() instanceof Player p) || !in(p.getWorld())) return;
         if (e.getInventory().getHolder() instanceof org.bukkit.block.Chest ch) {
             Location l = ch.getLocation();
-            if (Math.hypot(l.getX(), l.getZ()) < Tower.COURT_R + 2) pl.ach.give(p, "tower_chest");
-            else pl.ach.give(p, "dungeon");
+            if (Math.hypot(l.getX(), l.getZ()) < Tower.COURT_R + 2) {
+                if (!pl.bossKilled && !p.hasPermission("underworld.bypass")) {
+                    e.setCancelled(true);
+                    p.sendActionBar(Component.text("Сундуки башни откроются, когда " + pl.boss.name() + " будет повержен.", NamedTextColor.RED));
+                    return;
+                }
+                pl.ach.give(p, "tower_chest");
+            } else {
+                pl.ach.give(p, "dungeon");
+            }
         }
     }
 
@@ -372,5 +384,15 @@ final class Events implements Listener {
             }
             p.setCooldown(Material.GOAT_HORN, 0);
         }, 2L);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onVehicle(VehicleEnterEvent e) {
+        if (pl.boss.owns(e.getEntered())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onMount(EntityMountEvent e) {
+        if (pl.boss.owns(e.getEntity())) e.setCancelled(true);
     }
 }

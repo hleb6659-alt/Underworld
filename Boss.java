@@ -85,6 +85,7 @@ final class Boss implements Runnable {
             return;
         }
         bot = b;
+        b.applyEffects();
     }
 
     void removeBot() {
