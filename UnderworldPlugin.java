@@ -220,7 +220,7 @@ public final class UnderworldPlugin extends JavaPlugin implements TabExecutor {
             return true;
         }
         if (a.length == 0) {
-            s.sendMessage("/underworld <tp|tower|exit|totem|refresh|boss|wifies|band|rare|reload>");
+            s.sendMessage("/underworld <tp|tower|exit|totem|refresh|boss|wifies|band|rare|abyss|mega|reload>");
             return true;
         }
         switch (a[0].toLowerCase()) {
@@ -273,6 +273,41 @@ public final class UnderworldPlugin extends JavaPlugin implements TabExecutor {
                     s.sendMessage("Только для игрока в Underworld.");
                 }
                 break;
+            case "abyss":
+                if (s instanceof Player p && p.getWorld().equals(world)) {
+                    double[] c = gen.nearestAbyss(p.getLocation().getBlockX(), p.getLocation().getBlockZ());
+                    if (c == null) {
+                        s.sendMessage("Бездна рядом не найдена.");
+                    } else {
+                        int bx = (int) c[0] + 38;
+                        int bz = (int) c[1];
+                        p.teleport(new Location(world, bx + 0.5, gen.surfaceY(bx, bz) + 1, bz + 0.5));
+                        s.sendMessage("Воронка бездны в центре: " + (int) c[0] + " " + (int) c[1]);
+                    }
+                } else {
+                    s.sendMessage("Только для игрока в Underworld.");
+                }
+                break;
+            case "mega":
+                if (s instanceof Player p && p.getWorld().equals(world) && a.length > 1) {
+                    Mega.Kind kind = null;
+                    for (Mega.Kind k : Mega.Kind.values()) {
+                        if (k.name().equalsIgnoreCase(a[1])) kind = k;
+                    }
+                    if (kind == null) {
+                        s.sendMessage("/underworld mega <bunker|mansion|fortress>");
+                    } else {
+                        Mega.Placed pl2 = Mega.nearest(gen, seed, kind, p.getLocation().getBlockX(), p.getLocation().getBlockZ());
+                        if (pl2 == null) s.sendMessage("Рядом не найдено.");
+                        else {
+                            p.teleport(Mega.front(world, pl2));
+                            s.sendMessage("Постройка: " + (pl2.bx + kind.sx / 2) + " " + (pl2.bz + kind.sz / 2));
+                        }
+                    }
+                } else {
+                    s.sendMessage("/underworld mega <bunker|mansion|fortress> (в Underworld)");
+                }
+                break;
             case "reload":
                 reloadConfig();
                 Loot.load(getConfig(), this);
@@ -282,7 +317,7 @@ public final class UnderworldPlugin extends JavaPlugin implements TabExecutor {
                 s.sendMessage("Конфиг перезагружен.");
                 break;
             default:
-                s.sendMessage("/underworld <tp|tower|exit|totem|refresh|boss|wifies|band|rare|reload>");
+                s.sendMessage("/underworld <tp|tower|exit|totem|refresh|boss|wifies|band|rare|abyss|mega|reload>");
         }
         return true;
     }
@@ -291,7 +326,7 @@ public final class UnderworldPlugin extends JavaPlugin implements TabExecutor {
     public List<String> onTabComplete(CommandSender s, Command c, String label, String[] a) {
         List<String> out = new ArrayList<>();
         if (a.length == 1) {
-            for (String o : new String[]{"tp", "tower", "exit", "totem", "refresh", "boss", "wifies", "band", "rare", "reload"}) {
+            for (String o : new String[]{"tp", "tower", "exit", "totem", "refresh", "boss", "wifies", "band", "rare", "abyss", "mega", "reload"}) {
                 if (o.startsWith(a[0].toLowerCase())) out.add(o);
             }
         }

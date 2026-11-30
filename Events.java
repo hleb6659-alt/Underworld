@@ -99,6 +99,7 @@ final class Events implements Listener {
         if (!pdc.has(procKey, PersistentDataType.BYTE)) {
             pdc.set(procKey, PersistentDataType.BYTE, (byte) 1);
             Tower.process(c, false);
+            Mega.process(c, pl.gen, pl.seed);
             Dungeons.process(c, pl.gen, pl.seed, pl.getConfig().getDouble("dungeons.chance-per-chunk", 0.015),
                     pl.getConfig().getDouble("dungeons.guard-chance", 0.5));
             pdc.set(pl.refillKey, PersistentDataType.LONG, epoch);

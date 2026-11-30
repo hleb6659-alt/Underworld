@@ -119,14 +119,14 @@ final class UWGenerator extends ChunkGenerator {
         return z & Long.MAX_VALUE;
     }
 
-    private static final int ACELL = 900;
+    private static final int ACELL = 450;
 
     private double[] abyss(int a, int b) {
         long m = mix(a, b, 911);
-        if (m % 100 >= 55) return null;
-        double px = (double) a * ACELL + 150 + (m >> 8) % 600;
-        double pz = (double) b * ACELL + 150 + (m >> 20) % 600;
-        if (Math.hypot(px, pz) < 400) return null;
+        if (m % 100 >= 75) return null;
+        double px = (double) a * ACELL + 80 + (m >> 8) % (ACELL - 160);
+        double pz = (double) b * ACELL + 80 + (m >> 20) % (ACELL - 160);
+        if (Math.hypot(px, pz) < 200) return null;
         return new double[]{px, pz};
     }
 
@@ -140,6 +140,25 @@ final class UWGenerator extends ChunkGenerator {
             }
         }
         return false;
+    }
+
+    double[] nearestAbyss(int x, int z) {
+        int a = Math.floorDiv(x, ACELL);
+        int b = Math.floorDiv(z, ACELL);
+        double[] best = null;
+        double bd = Double.MAX_VALUE;
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -4; dz <= 4; dz++) {
+                double[] c = abyss(a + dx, b + dz);
+                if (c == null) continue;
+                double d = Math.hypot(x - c[0], z - c[1]);
+                if (d < bd) {
+                    bd = d;
+                    best = c;
+                }
+            }
+        }
+        return best;
     }
 
     boolean isShaft(int x, int z) {

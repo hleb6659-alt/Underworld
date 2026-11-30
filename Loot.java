@@ -29,6 +29,9 @@ final class Loot {
 
     static List<Entry> dungeon = new ArrayList<>();
     static List<Entry> guarded = new ArrayList<>();
+    static List<Entry> bunker = new ArrayList<>();
+    static List<Entry> mansion = new ArrayList<>();
+    static List<Entry> fortress = new ArrayList<>();
     static List<Entry> tower = new ArrayList<>();
     static NamespacedKey totemKey;
     static NamespacedKey noteKey;
@@ -40,6 +43,9 @@ final class Loot {
         dungeon = parse(cfg.getStringList("loot.dungeon"), pl);
         guarded = parse(cfg.getStringList("loot.guarded"), pl);
         tower = parse(cfg.getStringList("loot.tower"), pl);
+        bunker = parse(cfg.getStringList("loot.bunker"), pl);
+        mansion = parse(cfg.getStringList("loot.mansion"), pl);
+        fortress = parse(cfg.getStringList("loot.fortress"), pl);
     }
 
     private static List<Entry> parse(List<String> lines, UnderworldPlugin pl) {
@@ -89,6 +95,15 @@ final class Loot {
             }
             amount = Math.max(1, Math.min(amount, e.mat().getMaxStackSize()));
             inv.setItem(slots.get(idx++), new ItemStack(e.mat(), amount));
+        }
+    }
+
+    static List<Entry> table(String name) {
+        switch (name) {
+            case "bunker": return bunker;
+            case "mansion": return mansion;
+            case "fortress": return fortress;
+            default: return dungeon;
         }
     }
 

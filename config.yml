@@ -17,6 +17,12 @@ guard:
   # свой список ников охраны и толпы (пусто = встроенный список)
   nicks: []
 
+bunker:
+  bot-gapples: 4
+
+mansion:
+  boss-gapples: 20
+
 fall:
   start-y: 244
   speed: 0.8
@@ -70,9 +76,9 @@ band:
 # Очень редкие враждебные: FlameFrags или невидимый игрок в аметистовой отделке Ward
 rare:
   enabled: true
-  chance: 0.002
-  cooldown-minutes: 60
-  duration-seconds: 180
+  chance: 0.02
+  cooldown-minutes: 30
+  duration-seconds: 240
   warden-gapples: 12
 
 ambience:
@@ -234,3 +240,81 @@ loot:
     - ARROW 16 40 35
     - NOTE 1 1 30
     - HORN 1 1 0.5
+  bunker:
+    - IRON_INGOT 4 12 70
+    - GOLD_INGOT 3 8 50
+    - COPPER_INGOT 6 16 50
+    - COAL 6 16 45
+    - GUNPOWDER 8 20 60
+    - ARROW 16 40 55
+    - COOKED_BEEF 4 10 50
+    - BREAD 3 8 40
+    - GOLDEN_APPLE 1 4 55
+    - REDSTONE 6 16 45
+    - LAPIS_LAZULI 4 12 35
+    - EMERALD 2 5 30
+    - EXPERIENCE_BOTTLE 3 8 40
+    - ENDER_PEARL 1 3 25
+    - DIAMOND 1 3 28
+    - NETHERITE_SCRAP 1 2 12
+    - SHIELD 1 1 12
+    - IRON_SWORD 1 1 12
+    - BOW 1 1 12
+    - CROSSBOW 1 1 10
+    - IRON_HELMET 1 1 8
+    - IRON_CHESTPLATE 1 1 8
+    - IRON_LEGGINGS 1 1 8
+    - IRON_BOOTS 1 1 8
+    - SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE 1 1 12
+    - SILENCE_ARMOR_TRIM_SMITHING_TEMPLATE 1 1 8
+    - TNT 2 6 20
+    - SOUL_LANTERN 1 3 20
+    - NOTE 1 1 15
+  mansion:
+    - GOLD_INGOT 6 16 60
+    - GOLD_BLOCK 1 2 20
+    - DIAMOND 1 3 35
+    - EMERALD 3 8 45
+    - BOOK 6 14 45
+    - ENCHANTED_BOOK 1 2 40
+    - PAPER 8 20 40
+    - CANDLE 2 6 40
+    - AMETHYST_SHARD 4 10 35
+    - GOLDEN_APPLE 2 5 55
+    - ENCHANTED_GOLDEN_APPLE 1 1 6
+    - COOKED_BEEF 4 8 40
+    - BREAD 4 10 35
+    - EXPERIENCE_BOTTLE 4 10 45
+    - ECHO_SHARD 1 1 6
+    - NETHERITE_SCRAP 1 2 18
+    - SNOUT_ARMOR_TRIM_SMITHING_TEMPLATE 1 2 18
+    - WARD_ARMOR_TRIM_SMITHING_TEMPLATE 1 1 15
+    - SILENCE_ARMOR_TRIM_SMITHING_TEMPLATE 1 1 12
+    - LAPIS_LAZULI 6 16 40
+    - ENDER_PEARL 1 3 20
+    - SOUL_LANTERN 1 3 25
+    - NOTE 1 1 30
+  fortress:
+    - IRON_INGOT 6 14 65
+    - GOLD_INGOT 3 9 45
+    - COAL 6 16 45
+    - GUNPOWDER 8 20 50
+    - ARROW 20 48 60
+    - COOKED_BEEF 4 10 50
+    - GOLDEN_APPLE 1 4 50
+    - IRON_SWORD 1 1 15
+    - IRON_AXE 1 1 12
+    - SHIELD 1 1 15
+    - IRON_HELMET 1 1 10
+    - IRON_CHESTPLATE 1 1 10
+    - DIAMOND 1 2 22
+    - NETHERITE_SCRAP 1 2 10
+    - EXPERIENCE_BOTTLE 3 8 35
+    - OBSIDIAN 3 8 30
+    - ENDER_PEARL 1 3 20
+    - SENTRY_ARMOR_TRIM_SMITHING_TEMPLATE 1 2 20
+    - TNT 3 8 25
+    - BOW 1 1 14
+    - CROSSBOW 1 1 12
+    - EMERALD 1 4 30
+    - NOTE 1 1 20

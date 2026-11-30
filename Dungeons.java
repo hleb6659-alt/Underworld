@@ -3,7 +3,6 @@ import org.bukkit.Chunk;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
-import org.bukkit.persistence.PersistentDataType;
 
 import java.util.Random;
 
@@ -35,20 +34,29 @@ final class Dungeons {
         if (gen.nearAbyss((int) mx, (int) mz, 70)) return;
         Dungeons d = new Dungeons(ch, r, gen);
         d.guarded = r.nextDouble() < guardChance;
-        int t = r.nextInt(100);
+        int t = r.nextInt(18);
         boolean ok;
-        if (t < 16) ok = d.house();
-        else if (t < 28) ok = d.ruinTower();
-        else if (t < 42) ok = d.crypt();
-        else if (t < 54) ok = d.pit();
-        else if (t < 66) ok = d.graveyard();
-        else if (t < 78) ok = d.camp();
-        else if (t < 90) ok = d.well();
-        else ok = d.shrine();
-        if (ok) {
-            ch.getPersistentDataContainer().set(Guards.key, PersistentDataType.STRING,
-                    d.cxw + "," + d.czw + "," + (d.guarded ? 1 : 0));
+        switch (t) {
+            case 0: ok = d.house(); break;
+            case 1: ok = d.ruinTower(); break;
+            case 2: ok = d.crypt(); break;
+            case 3: ok = d.pit(); break;
+            case 4: ok = d.graveyard(); break;
+            case 5: ok = d.camp(); break;
+            case 6: ok = d.well(); break;
+            case 7: ok = d.shrine(); break;
+            case 8: ok = d.wagon(); break;
+            case 9: ok = d.ossuary(); break;
+            case 10: ok = d.mine(); break;
+            case 11: ok = d.gallows(); break;
+            case 12: ok = d.circle(); break;
+            case 13: ok = d.chapel(); break;
+            case 14: ok = d.windmill(); break;
+            case 15: ok = d.hermit(); break;
+            case 16: ok = d.obelisk(); break;
+            default: ok = d.fountain(); break;
         }
+        if (ok && d.guarded) Guards.add(ch, "guard", d.cxw, -1, d.czw);
     }
 
     private boolean origin(int w, int d) {
@@ -419,6 +427,307 @@ final class Dungeons {
         }
         set(2, 1, 6, Material.SKELETON_SKULL);
         webs(s, s, 1, 4, 8);
+        return true;
+    }
+
+    private boolean wagon() {
+        int w = 11;
+        int dd = 5;
+        if (!origin(w, dd)) return false;
+        for (int x = 0; x < w; x++) {
+            for (int z = 0; z < dd; z++) found(x, z, -1);
+        }
+        for (int x = 1; x <= 9; x++) {
+            for (int z = 1; z <= 3; z++) set(x, 1, z, rng.nextInt(100) < 85 ? Material.DARK_OAK_PLANKS : Material.AIR);
+        }
+        for (int x : new int[]{2, 8}) {
+            set(x, 0, 0, Material.DARK_OAK_FENCE);
+            set(x, 0, 4, Material.DARK_OAK_FENCE);
+            set(x, 1, 0, Material.DARK_OAK_TRAPDOOR);
+            set(x, 1, 4, Material.DARK_OAK_TRAPDOOR);
+        }
+        for (int x = 1; x <= 9; x++) {
+            if (rng.nextInt(100) < 70) set(x, 2, 1, Material.DARK_OAK_PLANKS);
+            if (rng.nextInt(100) < 70) set(x, 2, 3, Material.DARK_OAK_PLANKS);
+            if (x % 2 == 1 && rng.nextInt(100) < 70) set(x, 3, 2, Material.BLACK_WOOL);
+        }
+        set(5, 2, 2, Material.BARREL);
+        set(7, 2, 2, Material.HAY_BLOCK);
+        set(3, 2, 2, Material.COBWEB);
+        chest(1, 2, 2, BlockFace.EAST);
+        if (rng.nextInt(100) < 40) chest(9, 2, 2, BlockFace.WEST);
+        return true;
+    }
+
+    private boolean ossuary() {
+        int s = 7;
+        if (!origin(s, s)) return false;
+        for (int x = 0; x < s; x++) {
+            for (int z = 0; z < s; z++) {
+                found(x, z, -13);
+                for (int y = -12; y <= -8; y++) set(x, y, z, wall());
+                for (int y = -7; y <= -1; y++) set(x, y, z, Material.COBBLED_DEEPSLATE);
+                set(x, 0, z, Material.COARSE_DIRT);
+            }
+        }
+        for (int x = 1; x <= 5; x++) {
+            for (int z = 1; z <= 5; z++) {
+                for (int y = -11; y <= -9; y++) set(x, y, z, Material.AIR);
+            }
+        }
+        for (int y = -8; y <= 1; y++) set(3, y, 1, Material.AIR);
+        for (int x = 1; x <= 5; x++) {
+            for (int z = 0; z <= 2; z++) {
+                if (x == 3 && z == 1) continue;
+                set(x, 0, z, Material.BONE_BLOCK);
+                if (rng.nextInt(100) < 40) set(x, 1, z, Material.SKELETON_SKULL);
+            }
+        }
+        for (int y = -11; y <= 1; y++) ladder(3, y, 1, BlockFace.SOUTH);
+        for (int x = 1; x <= 5; x += 2) {
+            set(x, -11, 5, Material.BONE_BLOCK);
+            set(x, -10, 5, Material.SKELETON_SKULL);
+        }
+        chest(1, -11, 3, BlockFace.EAST);
+        chest(5, -11, 3, BlockFace.WEST);
+        lantern(3, -11, 4);
+        webs(s, s, -11, -9, 8);
+        return true;
+    }
+
+    private boolean mine() {
+        int w = 9;
+        int dd = 9;
+        if (!origin(w, dd)) return false;
+        for (int x = 0; x < w; x++) {
+            for (int z = 0; z < dd; z++) {
+                found(x, z, -1);
+                set(x, 0, z, Material.COARSE_DIRT);
+            }
+        }
+        for (int x = 1; x <= 7; x++) {
+            for (int z = 1; z <= 8; z++) {
+                int hgt = 4 - Math.abs(x - 4) / 2;
+                for (int y = 1; y <= hgt; y++) set(x, y, z, rng.nextBoolean() ? Material.MUD : Material.COARSE_DIRT);
+            }
+        }
+        for (int x = 3; x <= 5; x++) {
+            for (int z = 1; z <= 7; z++) {
+                for (int y = 1; y <= 3; y++) set(x, y, z, Material.AIR);
+            }
+        }
+        for (int z = 1; z <= 7; z++) set(4, 1, z, Material.RAIL);
+        for (int y = 1; y <= 3; y++) {
+            set(3, y, 0, Material.DARK_OAK_LOG);
+            set(5, y, 0, Material.DARK_OAK_LOG);
+        }
+        for (int x = 3; x <= 5; x++) set(x, 4, 0, Material.DARK_OAK_PLANKS);
+        for (int z = 3; z <= 7; z += 2) {
+            set(3, 3, z, Material.DARK_OAK_PLANKS);
+            set(5, 3, z, Material.DARK_OAK_PLANKS);
+        }
+        lantern(3, 1, 3);
+        lantern(5, 1, 6);
+        chest(3, 1, 7, BlockFace.EAST);
+        if (rng.nextInt(100) < 40) chest(5, 1, 7, BlockFace.WEST);
+        webs(w, dd, 1, 3, 6);
+        return true;
+    }
+
+    private boolean gallows() {
+        int w = 7;
+        int dd = 7;
+        if (!origin(w, dd)) return false;
+        for (int x = 0; x < w; x++) {
+            for (int z = 0; z < dd; z++) found(x, z, -1);
+        }
+        for (int x = 1; x <= 5; x++) {
+            for (int z = 1; z <= 3; z++) set(x, 0, z, Material.DARK_OAK_PLANKS);
+        }
+        for (int y = 1; y <= 5; y++) set(1, y, 2, Material.DARK_OAK_LOG);
+        for (int x = 1; x <= 4; x++) set(x, 6, 2, Material.DARK_OAK_PLANKS);
+        set(4, 5, 2, Material.DARK_OAK_FENCE);
+        set(4, 4, 2, Material.DARK_OAK_FENCE);
+        set(4, 3, 2, Material.SKELETON_SKULL);
+        set(3, 1, 3, Material.COARSE_DIRT);
+        set(5, 1, 1, Material.BONE_BLOCK);
+        chest(5, 1, 5, BlockFace.NORTH);
+        if (rng.nextInt(100) < 35) chest(1, 1, 5, BlockFace.NORTH);
+        webs(w, dd, 1, 5, 4);
+        return true;
+    }
+
+    private boolean circle() {
+        int s = 13;
+        if (!origin(s, s)) return false;
+        for (int x = 0; x < s; x++) {
+            for (int z = 0; z < s; z++) {
+                double dist = Math.hypot(x - 6, z - 6);
+                if (dist > 6.4) continue;
+                found(x, z, -1);
+                set(x, 0, z, dist < 2.5 ? Material.POLISHED_BLACKSTONE : Material.COARSE_DIRT);
+            }
+        }
+        for (int i = 0; i < 8; i++) {
+            double a = i * Math.PI / 4;
+            int x = (int) Math.round(6 + 5 * Math.cos(a));
+            int z = (int) Math.round(6 + 5 * Math.sin(a));
+            int h = 2 + rng.nextInt(3);
+            for (int y = 1; y <= h; y++) set(x, y, z, rng.nextInt(100) < 30 ? Material.CRACKED_POLISHED_BLACKSTONE_BRICKS : Material.POLISHED_BLACKSTONE_BRICKS);
+        }
+        set(6, 1, 6, Material.CRYING_OBSIDIAN);
+        chest(6, 2, 6, BlockFace.SOUTH);
+        data(5, 1, 5, "minecraft:black_candle[candles=3]");
+        data(7, 1, 7, "minecraft:black_candle[candles=2]");
+        return true;
+    }
+
+    private boolean chapel() {
+        int w = 9;
+        int dd = 13;
+        if (!origin(w, dd)) return false;
+        for (int x = 0; x < w; x++) {
+            for (int z = 0; z < dd; z++) {
+                found(x, z, -1);
+                set(x, 0, z, floor());
+                boolean edge = x == 0 || x == w - 1 || z == 0 || z == dd - 1;
+                if (!edge) continue;
+                boolean door = z == 0 && x >= 3 && x <= 5;
+                boolean window = (x == 0 || x == w - 1) && (z == 4 || z == 8);
+                for (int y = 1; y <= 6; y++) {
+                    if (door && y <= 3) continue;
+                    if (window && y >= 2 && y <= 5) continue;
+                    if (rng.nextInt(100) < 100 - (y - 1) * 10) set(x, y, z, wall());
+                }
+            }
+        }
+        for (int z = 3; z <= 9; z += 2) {
+            set(2, 1, z, Material.DARK_OAK_SLAB);
+            set(3, 1, z, Material.DARK_OAK_SLAB);
+            set(5, 1, z, Material.DARK_OAK_SLAB);
+            set(6, 1, z, Material.DARK_OAK_SLAB);
+        }
+        for (int z = 1; z <= 11; z++) set(4, 1, z, Material.BLACK_CARPET);
+        set(4, 1, 11, Material.POLISHED_BLACKSTONE_BRICKS);
+        chest(4, 2, 11, BlockFace.NORTH);
+        data(3, 2, 11, "minecraft:black_candle[candles=2]");
+        data(5, 2, 11, "minecraft:black_candle[candles=3]");
+        webs(w, dd, 1, 6, 10);
+        return true;
+    }
+
+    private boolean windmill() {
+        int s = 9;
+        if (!origin(s, s)) return false;
+        for (int x = 0; x < s; x++) {
+            for (int z = 0; z < s; z++) {
+                double dist = Math.hypot(x - 4, z - 4);
+                if (dist > 4.7) continue;
+                found(x, z, -1);
+                set(x, 0, z, floor());
+                if (dist >= 3.3) {
+                    int top = 7 + rng.nextInt(3);
+                    for (int y = 1; y <= top; y++) {
+                        if (z == 8 && (x == 3 || x == 4) && y <= 2) continue;
+                        if (y > 5 && rng.nextInt(100) < (y - 5) * 15) continue;
+                        set(x, y, z, wall());
+                    }
+                }
+            }
+        }
+        for (int i = 1; i <= 3; i++) {
+            set(4, 8 + i, 0, Material.DARK_OAK_FENCE);
+            set(4, 8 - i, 0, Material.DARK_OAK_FENCE);
+            set(4 + i, 8, 0, Material.DARK_OAK_FENCE);
+            set(4 - i, 8, 0, Material.DARK_OAK_FENCE);
+        }
+        set(4, 8, 0, Material.DARK_OAK_LOG);
+        set(2, 1, 2, Material.HAY_BLOCK);
+        set(2, 2, 2, Material.HAY_BLOCK);
+        set(6, 1, 2, Material.BARREL);
+        chest(4, 1, 2, BlockFace.SOUTH);
+        webs(s, s, 1, 6, 5);
+        return true;
+    }
+
+    private boolean hermit() {
+        int w = 7;
+        int dd = 7;
+        if (!origin(w, dd)) return false;
+        for (int x = 0; x < w; x++) {
+            for (int z = 0; z < dd; z++) {
+                found(x, z, -1);
+                set(x, 0, z, Material.COARSE_DIRT);
+            }
+        }
+        for (int x = 1; x <= 5; x++) {
+            for (int z = 1; z <= 5; z++) {
+                boolean edge = x == 1 || x == 5 || z == 1 || z == 5;
+                set(x, 0, z, Material.DARK_OAK_PLANKS);
+                if (edge) {
+                    boolean door = z == 1 && x == 3;
+                    for (int y = 1; y <= 3; y++) {
+                        if (door && y <= 2) continue;
+                        if (rng.nextInt(100) < 92 - (y - 1) * 14) set(x, y, z, x % 2 == 0 ? Material.DARK_OAK_LOG : Material.DARK_OAK_PLANKS);
+                    }
+                } else if (rng.nextInt(100) < 70) {
+                    set(x, 4, z, Material.DARK_OAK_SLAB);
+                }
+            }
+        }
+        data(4, 1, 4, "minecraft:black_bed[facing=east,part=head]");
+        data(3, 1, 4, "minecraft:black_bed[facing=east,part=foot]");
+        set(2, 1, 2, Material.CAULDRON);
+        set(4, 1, 2, Material.BREWING_STAND);
+        set(2, 1, 4, Material.BARREL);
+        chest(4, 1, 3, BlockFace.WEST);
+        lantern(2, 1, 3);
+        webs(w, dd, 1, 3, 3);
+        return true;
+    }
+
+    private boolean obelisk() {
+        int s = 7;
+        if (!origin(s, s)) return false;
+        for (int x = 0; x < s; x++) {
+            for (int z = 0; z < s; z++) {
+                found(x, z, -1);
+                set(x, 0, z, floor());
+            }
+        }
+        for (int x = 1; x <= 5; x++) {
+            for (int z = 1; z <= 5; z++) set(x, 1, z, Material.POLISHED_BLACKSTONE_BRICKS);
+        }
+        for (int x = 2; x <= 4; x++) {
+            for (int z = 2; z <= 4; z++) set(x, 2, z, Material.POLISHED_BLACKSTONE_BRICKS);
+        }
+        for (int y = 3; y <= 9; y++) set(3, y, 3, y % 3 == 0 ? Material.CHISELED_POLISHED_BLACKSTONE : Material.POLISHED_BLACKSTONE_BRICKS);
+        set(3, 10, 3, Material.SEA_LANTERN);
+        chest(3, 3, 2, BlockFace.NORTH);
+        set(1, 2, 1, Material.SKELETON_SKULL);
+        set(5, 2, 5, Material.SKELETON_SKULL);
+        webs(s, s, 2, 5, 3);
+        return true;
+    }
+
+    private boolean fountain() {
+        int s = 9;
+        if (!origin(s, s)) return false;
+        for (int x = 0; x < s; x++) {
+            for (int z = 0; z < s; z++) {
+                double dist = Math.hypot(x - 4, z - 4);
+                if (dist > 4.6) continue;
+                found(x, z, -1);
+                set(x, 0, z, dist < 3.2 ? Material.COARSE_DIRT : floor());
+                if (dist >= 3.2) set(x, 1, z, rng.nextInt(100) < 80 ? wall() : Material.AIR);
+            }
+        }
+        for (int y = 1; y <= 3; y++) set(4, y, 4, Material.POLISHED_BLACKSTONE_BRICKS);
+        set(4, 4, 4, Material.SOUL_LANTERN);
+        chest(4, 1, 2, BlockFace.NORTH);
+        set(3, 1, 5, Material.COBWEB);
+        set(5, 1, 3, Material.BONE_BLOCK);
+        lantern(2, 2, 4);
         return true;
     }
 }
