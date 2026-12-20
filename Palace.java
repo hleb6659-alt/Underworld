@@ -204,7 +204,7 @@ final class Palace {
         }
         s.put(cx, y0 + 8, cz, Material.POLISHED_BLACKSTONE_BRICKS, null);
         for (int h = 0; h < chain; h++) {
-            s.put(cx, y0 + 9 + h, cz, Material.CHAIN, "minecraft:chain[axis=y]");
+            s.put(cx, y0 + 9 + h, cz, Material.IRON_CHAIN, "minecraft:iron_chain[axis=y]");
         }
         int[][] corners = {{-2, -2}, {2, -2}, {-2, 2}, {2, 2}};
         for (int[] c : corners) {
