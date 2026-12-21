@@ -98,7 +98,7 @@ final class Ench implements Listener, Runnable {
             case UNDERGROUND:
                 return "Любой инструмент: можно ломать блоки в Underworld без тотема";
             default:
-                return "Тотем: во второй руке +" + fmt(0.5 * level) + " к урону, +" + fmt(0.3 * level)
+                return "Обычный тотем: во второй руке +" + fmt(0.5 * level) + " к урону, +" + fmt(0.3 * level)
                         + " к броне, +" + (2 * level) + "% к скорости атаки";
         }
     }
@@ -159,7 +159,7 @@ final class Ench implements Listener, Runnable {
             case UNDERGROUND:
                 return isTool(base);
             default:
-                return Loot.isTotem(base);
+                return base.getType() == Material.TOTEM_OF_UNDYING && !Loot.isTotem(base);
         }
     }
 
@@ -192,14 +192,20 @@ final class Ench implements Listener, Runnable {
         m.removeAttributeModifier(Attribute.ARMOR);
         m.removeAttributeModifier(Attribute.ATTACK_SPEED);
         m.addAttributeModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(
-                new NamespacedKey("underworld", "totem_damage"), 3.0 + 0.5 * lvl,
+                new NamespacedKey("underworld", "reinf_damage"), 0.5 * lvl,
                 AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.OFFHAND));
         m.addAttributeModifier(Attribute.ARMOR, new AttributeModifier(
-                new NamespacedKey("underworld", "totem_armor"), 1.0 + 0.3 * lvl,
+                new NamespacedKey("underworld", "reinf_armor"), 0.3 * lvl,
                 AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.OFFHAND));
         m.addAttributeModifier(Attribute.ATTACK_SPEED, new AttributeModifier(
-                new NamespacedKey("underworld", "totem_speed"), 0.1 + 0.02 * lvl,
+                new NamespacedKey("underworld", "reinf_speed"), 0.02 * lvl,
                 AttributeModifier.Operation.ADD_SCALAR, EquipmentSlotGroup.OFFHAND));
+    }
+
+    static void giveAll(Player p) {
+        p.getInventory().addItem(book(STEALTH, 1), book(FIERY, 1), book(REINF_HELM, 1), book(REINF_HELM, 2),
+                book(UNDERGROUND, 1), book(REINF_TOTEM, 1), book(REINF_TOTEM, 2), book(REINF_TOTEM, 3),
+                book(REINF_TOTEM, 4));
     }
 
     /** Предмет, который может выпасть с бота дворца (один на выпадение). */

@@ -54,12 +54,19 @@ final class Palace {
     }
 
     static volatile boolean gateClosed;
+    private static final Material CHAIN = pickChain();
     private static Plan plan;
     private static List<Cage> cages;
     private static int cageCount = 70;
     private static final Map<String, BlockData> DATA = new HashMap<>();
     private static final List<int[]> GATE = new ArrayList<>();
     private static final Set<Long> GATE_KEYS = new HashSet<>();
+
+    private static Material pickChain() {
+        Material m = Material.getMaterial("IRON_CHAIN");
+        if (m == null) m = Material.getMaterial("CHAIN");
+        return m;
+    }
 
     static void configure(int cageN) {
         cageCount = Math.max(0, cageN);
@@ -95,7 +102,7 @@ final class Palace {
     static boolean arena(Location l) {
         double x = l.getX();
         double z = l.getZ();
-        return x >= BX + 30 && x <= BX + 98 && z >= BZ + 30 && z <= BZ + 150;
+        return x >= BX + 30 && x <= BX + 98 && z >= BZ + GATE_Z - 3 && z <= BZ + 150;
     }
 
     static boolean relevant(Chunk c) {
@@ -204,7 +211,7 @@ final class Palace {
         }
         s.put(cx, y0 + 8, cz, Material.POLISHED_BLACKSTONE_BRICKS, null);
         for (int h = 0; h < chain; h++) {
-            s.put(cx, y0 + 9 + h, cz, Material.IRON_CHAIN, "minecraft:iron_chain[axis=y]");
+            s.put(cx, y0 + 9 + h, cz, CHAIN, CHAIN.getKey() + "[axis=y]");
         }
         int[][] corners = {{-2, -2}, {2, -2}, {-2, 2}, {2, 2}};
         for (int[] c : corners) {
@@ -576,34 +583,34 @@ final class Palace {
         }
 
         // лестница слева
-        p.carve(46, g + 1, 43, 51, g + 5, 47);
+        p.carve(46, g + 1, 43, 51, g + 7, 47);
         for (int x = 46; x <= 51; x++) {
             for (int z = 43; z <= 47; z++) p.set(x, g, z, Material.STONE_BRICKS);
         }
         for (int z = 44; z <= 46; z++) {
-            for (int x = 52; x <= 55; x++) p.carve(x, g + 1, z, x, g + 4, z);
+            for (int x = 52; x <= 55; x++) p.carve(x, g + 1, z, x, g + 5, z);
         }
         for (int k = 1; k <= 17; k++) {
             int z = 47 + k;
             for (int x = 46; x <= 49; x++) {
                 p.data(x, g + k, z, Material.STONE_BRICK_STAIRS, stair("south"));
-                p.carve(x, g + k + 1, z, x, g + k + 3, z);
+                p.carve(x, g + k + 1, z, x, g + k + 5, z);
             }
             p.set(45, g + k, z, Material.STONE_BRICKS);
             p.set(50, g + k, z, Material.STONE_BRICKS);
-            for (int y = g + k + 1; y <= g + k + 3; y++) {
+            for (int y = g + k + 1; y <= g + k + 5; y++) {
                 p.set(45, y, z, Material.STONE_BRICKS);
                 p.set(50, y, z, Material.STONE_BRICKS);
             }
-            if (k % 4 == 1) p.hang(47, g + k + 3, z);
+            if (k % 4 == 1) p.hang(47, g + k + 5, z);
         }
         for (int z = 65; z <= 91; z++) {
             for (int x = 46; x <= 49; x++) {
                 p.set(x, g + 17, z, Material.STONE_BRICKS);
-                p.carve(x, g + 18, z, x, g + 21, z);
+                p.carve(x, g + 18, z, x, g + 23, z);
             }
             if (z <= 88) {
-                for (int y = g + 18; y <= g + 21; y++) {
+                for (int y = g + 18; y <= g + 23; y++) {
                     p.set(45, y, z, Material.STONE_BRICKS);
                     p.set(50, y, z, Material.STONE_BRICKS);
                 }

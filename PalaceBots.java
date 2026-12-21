@@ -7,6 +7,7 @@ import org.bukkit.World;
 import org.bukkit.entity.ExperienceOrb;
 import org.bukkit.entity.Mannequin;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Entity;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
@@ -34,6 +35,11 @@ final class PalaceBots implements Runnable {
     private String skin = "___";
     private int tick;
     private long xbowAt;
+    boolean buffed;
+    private int gatherTicks;
+    private long lastEngaged;
+    private long lastAnyTalk;
+    private final Map<String, Long> lastTalk = new HashMap<>();
 
     PalaceBots(UnderworldPlugin pl) {
         this.pl = pl;
@@ -72,11 +78,69 @@ final class PalaceBots implements Runnable {
     }
 
     boolean xbowReady() {
-        return System.currentTimeMillis() - xbowAt > 30000L;
+        return System.currentTimeMillis() - xbowAt > 8000L;
     }
 
     void markXbow() {
         xbowAt = System.currentTimeMillis();
+    }
+
+    PalaceBot leader() {
+        for (PalaceBot b : alive.values()) {
+            if (b.engaged()) return b;
+        }
+        return null;
+    }
+
+    void gatherTick() {
+        gatherTicks++;
+    }
+
+    int gatherTicks() {
+        return gatherTicks;
+    }
+
+    boolean gathered(PalaceBot lead) {
+        Location l = lead.entity.getLocation();
+        for (PalaceBot b : alive.values()) {
+            if (b == lead || !b.isAlive()) continue;
+            Location o = b.entity.getLocation();
+            if (o.getWorld() != l.getWorld() || o.distanceSquared(l) > 16.0) return false;
+        }
+        return true;
+    }
+
+    void buffAll(Location at) {
+        for (PalaceBot b : alive.values()) {
+            if (!b.isAlive()) continue;
+            Location o = b.entity.getLocation();
+            if (o.getWorld() != at.getWorld() || o.distanceSquared(at) > 81.0) continue;
+            b.entity.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 1800, 1));
+            b.entity.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 1800, 0));
+            b.entity.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 300, 0));
+        }
+    }
+
+    boolean mayTalk(String nick, long ownGapMs) {
+        long now = System.currentTimeMillis();
+        if (now - lastAnyTalk < 8000L) return false;
+        Long t = lastTalk.get(nick);
+        if (t != null && now - t < ownGapMs) return false;
+        lastAnyTalk = now;
+        lastTalk.put(nick, now);
+        return true;
+    }
+
+    private void purgeStray(World w, String nick) {
+        for (Mannequin m : w.getEntitiesByClass(Mannequin.class)) {
+            net.kyori.adventure.text.Component n = m.customName();
+            if (n == null || !nick.equals(net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(n))) continue;
+            boolean tracked = false;
+            for (PalaceBot b : alive.values()) {
+                if (b.entity != null && b.entity.getUniqueId().equals(m.getUniqueId())) tracked = true;
+            }
+            if (!tracked) m.remove();
+        }
     }
 
     private static boolean fighting(Player p) {
@@ -99,7 +163,22 @@ final class PalaceBots implements Runnable {
                 p.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, 60, 2, false, false, true));
             }
         }
-        alive.values().removeIf(b -> !b.isAlive());
+        alive.values().removeIf(b -> {
+            if (b.isAlive()) return false;
+            b.dispose();
+            return true;
+        });
+        long nowMs = System.currentTimeMillis();
+        boolean any = false;
+        for (PalaceBot b : alive.values()) {
+            if (b.engaged()) any = true;
+        }
+        if (any) {
+            lastEngaged = nowMs;
+        } else if (buffed && nowMs - lastEngaged > 12000L) {
+            buffed = false;
+            gatherTicks = 0;
+        }
         if (near && dead.size() < nicks.size()) spawnMissing(w);
         if (!locked) {
             if (!inside.isEmpty() && !alive.isEmpty() && dead.size() < nicks.size()) lock(w, inside);
@@ -116,6 +195,7 @@ final class PalaceBots implements Runnable {
             Location home = Palace.roomPoint(w, SLOTS[i][0], SLOTS[i][1]);
             home.setYaw(180f);
             if (!w.isChunkLoaded(home.getBlockX() >> 4, home.getBlockZ() >> 4)) continue;
+            purgeStray(w, nick);
             PalaceBot b = new PalaceBot(pl, pl.boss.bots, new BotType("palace" + i, nick, skin), this, i, home);
             try {
                 b.spawn(home, false);
@@ -183,6 +263,8 @@ final class PalaceBots implements Runnable {
         for (PalaceBot b : new ArrayList<>(alive.values())) b.dispose();
         alive.clear();
         dead.clear();
+        buffed = false;
+        gatherTicks = 0;
         for (Mannequin m : captives.values()) {
             if (m != null && m.isValid()) m.remove();
         }

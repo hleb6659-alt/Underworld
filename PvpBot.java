@@ -74,6 +74,8 @@ public abstract class PvpBot {
 
     protected boolean aggressive = true;
     protected boolean boostAbsorption;
+    private double bonusHp;
+    private int bonusTicks;
 
     protected String root() {
         return "callbot.";
@@ -220,12 +222,6 @@ public abstract class PvpBot {
                 hp.setBaseValue(20.0);
             }
             m.setHealth(20.0);
-            if (boostAbsorption) {
-                AttributeInstance ab = m.getAttribute(Attribute.MAX_ABSORPTION);
-                if (ab != null) {
-                    ab.setBaseValue(20.0);
-                }
-            }
             manager.mark(m);
         });
         for (long delay : new long[]{5L, 40L, 120L}) {
@@ -607,7 +603,34 @@ public abstract class PvpBot {
                 eatingEnchanted ? Material.ENCHANTED_GOLDEN_APPLE : Material.GOLDEN_APPLE));
     }
 
+    protected void grantBonus(double amount) {
+        AttributeInstance mh = entity.getAttribute(Attribute.MAX_HEALTH);
+        if (mh == null) {
+            return;
+        }
+        double add = Math.max(0.0, amount - bonusHp);
+        bonusHp = Math.max(bonusHp, amount);
+        bonusTicks = 2400;
+        mh.setBaseValue(20.0 + bonusHp);
+        entity.setHealth(Math.min(mh.getValue(), entity.getHealth() + add));
+    }
+
+    private void endBonus() {
+        bonusHp = 0.0;
+        AttributeInstance mh = entity.getAttribute(Attribute.MAX_HEALTH);
+        if (mh == null) {
+            return;
+        }
+        mh.setBaseValue(20.0);
+        if (entity.getHealth() > 20.0) {
+            entity.setHealth(20.0);
+        }
+    }
+
     protected void tickEating() {
+        if (bonusTicks > 0 && --bonusTicks == 0) {
+            endBonus();
+        }
         if (eatCd > 0) {
             eatCd--;
         }
@@ -625,15 +648,19 @@ public abstract class PvpBot {
         if (eatTicks == 0) {
             if (eatingEnchanted) {
                 entity.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 400, 1));
-                entity.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, 2400, 3));
+                if (!boostAbsorption) {
+                    entity.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, 2400, 3));
+                }
                 entity.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 6000, 0));
                 entity.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, 6000, 0));
             } else {
                 entity.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 100, 1));
-                entity.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, 2400, 0));
+                if (!boostAbsorption) {
+                    entity.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, 2400, 0));
+                }
             }
             if (boostAbsorption) {
-                entity.setAbsorptionAmount(Math.max(entity.getAbsorptionAmount(), eatingEnchanted ? 16.0 : 4.0));
+                grantBonus(eatingEnchanted ? 16.0 : 4.0);
             }
             holdWeapon();
             eatCd = 10;

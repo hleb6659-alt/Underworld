@@ -146,13 +146,13 @@ final class Loot {
                 .decoration(TextDecoration.ITALIC, false));
         m.lore(lore);
         m.addAttributeModifier(Attribute.ATTACK_DAMAGE, new AttributeModifier(
-                new NamespacedKey("underworld", "totem_damage"), 3.0,
+                new NamespacedKey("underworld", "totem_damage"), 2.0,
                 AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.OFFHAND));
         m.addAttributeModifier(Attribute.ARMOR, new AttributeModifier(
-                new NamespacedKey("underworld", "totem_armor"), 1.0,
+                new NamespacedKey("underworld", "totem_armor"), 2.0,
                 AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.OFFHAND));
         m.addAttributeModifier(Attribute.ATTACK_SPEED, new AttributeModifier(
-                new NamespacedKey("underworld", "totem_speed"), 0.1,
+                new NamespacedKey("underworld", "totem_speed"), 0.2,
                 AttributeModifier.Operation.ADD_SCALAR, EquipmentSlotGroup.OFFHAND));
         m.getPersistentDataContainer().set(totemKey, PersistentDataType.BYTE, (byte) 1);
         it.setItemMeta(m);

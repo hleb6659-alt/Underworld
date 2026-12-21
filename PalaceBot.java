@@ -11,10 +11,12 @@ import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
+import org.bukkit.entity.ThrownPotion;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ArmorMeta;
 import org.bukkit.inventory.meta.CrossbowMeta;
+import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.inventory.meta.trim.ArmorTrim;
 import org.bukkit.inventory.meta.trim.TrimMaterial;
 import org.bukkit.inventory.meta.trim.TrimPattern;
@@ -35,13 +37,11 @@ final class PalaceBot extends PvpBot {
     private record Temp(Block block, Material expect, int expire) {
     }
 
-    private static final String[] CALLS = {
-            "Убейте его!", "Окружайте его!", "Ему некуда бежать!", "Он не уйдёт отсюда живым",
-            "Держитесь вместе!", "Не дайте ему сбежать!", "Бейте вместе!", "Хватит бегать!",
-            "Один против четверых, смешно", "Ещё один герой...", "Добивайте!"
-    };
+    private record Pend(Block block, Material mat, int life) {
+    }
+
     private static final String[] LOW = {
-            "У меня мало здоровья", "Прикройте меня!", "Мне нужно яблоко!", "Я ранен, держите его!"
+            "У меня мало здоровья", "Прикройте меня!", "Мне нужно яблоко!"
     };
 
     private final PalaceBots mgr;
@@ -53,7 +53,8 @@ final class PalaceBot extends PvpBot {
     private Mode mode = Mode.MELEE;
     private int shots, shotCd, rangedCd, xbowCd, modeAge;
     private boolean critStyle = true;
-    private int styleCd, tapTicks, mudCd, webCd, chatCd;
+    private int styleCd, tapTicks, mudCd, webCd, pendTicks;
+    private final List<Pend> pend = new ArrayList<>();
     private final List<Temp> temps = new ArrayList<>();
     Location lastLoc;
 
@@ -71,7 +72,7 @@ final class PalaceBot extends PvpBot {
         s.editMeta(m -> m.setUnbreakable(true));
         sword = s;
         weapon = s;
-        meleeDamage = 11.0;
+        meleeDamage = 15.0;
         ItemStack b = new ItemStack(Material.BOW);
         b.addUnsafeEnchantment(Enchantment.POWER, 5);
         b.addUnsafeEnchantment(Enchantment.PUNCH, 2);
@@ -84,16 +85,15 @@ final class PalaceBot extends PvpBot {
             m.setUnbreakable(true);
         });
         crossbow = c;
-        gapples = plugin.getConfig().getInt("palace.gapples", 35);
+        gapples = plugin.getConfig().getInt("palace.gapples", 50);
         eapples = 0;
         pearls = 0;
         totemsLeft = 1;
         boostAbsorption = true;
         rangedCd = 100 + random.nextInt(200);
-        xbowCd = 300 + random.nextInt(600);
+        xbowCd = 100 + random.nextInt(200);
         mudCd = 80 + random.nextInt(120);
         webCd = 200 + random.nextInt(200);
-        chatCd = 60 + random.nextInt(120);
     }
 
     private static ItemStack armor(Material m, TrimPattern pattern) {
@@ -186,7 +186,7 @@ final class PalaceBot extends PvpBot {
     protected void idle() {
         Location me = entity.getLocation();
         double d2 = me.distanceSquared(home);
-        if (d2 > 400.0) {
+        if (d2 > 130.0 * 130.0) {
             entity.teleport(home);
             return;
         }
@@ -203,13 +203,13 @@ final class PalaceBot extends PvpBot {
     protected boolean specialTick(double dist) {
         Location me = entity.getLocation();
         lastLoc = me;
-        if (me.distanceSquared(home) > 85.0 * 85.0) {
+        if (me.distanceSquared(home) > 130.0 * 130.0) {
             entity.teleport(home);
             target = null;
             return true;
         }
         if (target.isDead()) {
-            say("Следующий!");
+            say("Следующий!", 20000L);
             target = null;
             return true;
         }
@@ -221,7 +221,6 @@ final class PalaceBot extends PvpBot {
         if (xbowCd > 0) xbowCd--;
         if (mudCd > 0) mudCd--;
         if (webCd > 0) webCd--;
-        if (chatCd > 0) chatCd--;
         if (styleCd > 0) styleCd--;
         if (tapTicks > 0) tapTicks--;
         expireTemps();
@@ -230,6 +229,10 @@ final class PalaceBot extends PvpBot {
         double eatHp = plugin.getConfig().getDouble("palace.eat-health", 12.0);
         double fleeHp = plugin.getConfig().getDouble("palace.flee-health", 8.0);
         boolean canHeal = gapples > 0 || eapples > 0;
+        if (!mgr.buffed && hp > eatHp && eatTicks == 0) {
+            gather();
+            return true;
+        }
 
         tickEating();
         if (mode != Mode.MELEE && eatTicks == 0 && eatCd == 0 && hp <= eatHp && canHeal) {
@@ -239,8 +242,7 @@ final class PalaceBot extends PvpBot {
             int before = eatTicks;
             startEating();
             if (before == 0 && eatTicks > 0) {
-                say(LOW[random.nextInt(LOW.length)]);
-                if (random.nextInt(100) < 45) mud(dist, true);
+                say(LOW[random.nextInt(LOW.length)], 60000L);
             }
         }
         if (eatTicks > 0) {
@@ -258,12 +260,15 @@ final class PalaceBot extends PvpBot {
             xbowTick(dist);
             return true;
         }
+        if (pendTicks > 0) {
+            runPending();
+            return true;
+        }
         pickRanged(dist);
         if (mode != Mode.MELEE) return true;
 
         face(target.getLocation().add(0, 1.0, 0), 35f);
         placements(dist, hp);
-        chatter();
         fight(dist);
         return true;
     }
@@ -306,7 +311,7 @@ final class PalaceBot extends PvpBot {
             hold(bow);
             return;
         }
-        if (xbowCd <= 0 && dist >= 8.0 && dist <= 40.0 && random.nextInt(300) == 0
+        if (xbowCd <= 0 && dist >= 8.0 && dist <= 40.0 && random.nextInt(50) == 0
                 && entity.hasLineOfSight(target) && mgr.xbowReady()) {
             mode = Mode.XBOW;
             shotCd = 30;
@@ -318,7 +323,7 @@ final class PalaceBot extends PvpBot {
 
     private void endRanged() {
         if (mode == Mode.BOW) rangedCd = 200 + random.nextInt(200);
-        if (mode == Mode.XBOW) xbowCd = 900 + random.nextInt(900);
+        if (mode == Mode.XBOW) xbowCd = 300 + random.nextInt(300);
         mode = Mode.MELEE;
         shots = 0;
         hold(sword);
@@ -373,9 +378,8 @@ final class PalaceBot extends PvpBot {
         Arrow a = entity.launchProjectile(Arrow.class, aim.normalize().multiply(speed));
         a.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
         a.setCritical(true);
-        if (slowFall) {
-            a.addCustomEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 600, 0), true);
-        } else {
+        a.addCustomEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 600, 0), true);
+        if (!slowFall) {
             a.setDamage(5.0);
             a.setKnockbackStrength(2);
             a.setFireTicks(200);
@@ -477,45 +481,115 @@ final class PalaceBot extends PvpBot {
         }
     }
 
-    // ---------- блоки, паутина, чат ----------
+    // ---------- сбор перед боем и зелье ----------
+
+    boolean engaged() {
+        return isAlive() && target != null;
+    }
+
+    private void gather() {
+        PalaceBot lead = mgr.leader();
+        if (lead == null || lead == this) {
+            holdStill();
+            face(target.getLocation().add(0, 1.0, 0), 35f);
+            mgr.gatherTick();
+            if (mgr.gathered(this) || mgr.gatherTicks() > 160) throwBuff();
+            return;
+        }
+        Location me = entity.getLocation();
+        Vector d = flatTo(me, lead.entity.getLocation());
+        if (d.lengthSquared() > 6.25) {
+            walk(d, 0.31, true);
+        } else {
+            holdStill();
+            face(target.getLocation().add(0, 1.0, 0), 35f);
+        }
+    }
+
+    private void throwBuff() {
+        mgr.buffed = true;
+        Location at = entity.getLocation();
+        ItemStack pot = new ItemStack(Material.SPLASH_POTION);
+        pot.editMeta(PotionMeta.class, m -> {
+            m.addCustomEffect(new PotionEffect(PotionEffectType.SPEED, 1800, 1), true);
+            m.addCustomEffect(new PotionEffect(PotionEffectType.RESISTANCE, 1800, 0), true);
+            m.addCustomEffect(new PotionEffect(PotionEffectType.REGENERATION, 300, 0), true);
+        });
+        try {
+            at.getWorld().spawn(at.clone().add(0, 1.5, 0), ThrownPotion.class, tp -> {
+                tp.setItem(pot);
+                tp.setShooter(entity);
+                tp.setVelocity(new Vector(0, -0.4, 0));
+            });
+        } catch (Throwable ignored) {
+        }
+        entity.swingMainHand();
+        mgr.buffAll(at);
+        String n = target.getName();
+        say(random.nextBoolean() ? "Go " + n + " Go " + n + "   Go " + n + " Go" : "Убейте его!", 90000L);
+    }
+
+    // ---------- блоки и паутина: бот ставит их сам, когда игрок рядом ----------
+
+    private void queuePlace(Block b, Material m, int life) {
+        Location c = b.getLocation().add(0.5, 0.5, 0.5);
+        if (entity.getEyeLocation().distanceSquared(c) > 4.5 * 4.5) return;
+        if (pend.isEmpty() && !entity.hasLineOfSight(c)) return;
+        pend.add(new Pend(b, m, life));
+        pendTicks = 5;
+    }
+
+    private void runPending() {
+        if (pend.isEmpty()) {
+            pendTicks = 0;
+            return;
+        }
+        holdStill();
+        face(pend.get(0).block().getLocation().add(0.5, 0.5, 0.5), 70f);
+        if (--pendTicks > 0) return;
+        for (Pend p : pend) tryPlace(p.block(), p.mat(), p.life());
+        pend.clear();
+    }
 
     private void placements(double dist, double hp) {
+        if (dist > 6.0 || pendTicks > 0) return;
         if (mudCd <= 0 && random.nextInt(25) == 0) {
-            mud(dist, hp <= 14.0 || dist < 6.0);
+            mud(hp <= 14.0 || dist < 4.0);
             mudCd = 140 + random.nextInt(200);
         }
-        if (webCd <= 0 && dist <= 14.0 && random.nextInt(25) == 0) {
+        if (webCd <= 0 && random.nextInt(25) == 0) {
             web();
             webCd = 240 + random.nextInt(300);
         }
     }
 
     private boolean tryPlace(Block b, Material m, int life) {
-        if (!b.getType().isAir() || !Palace.arena(b.getLocation())) return false;
+        if (target == null || !b.getType().isAir() || !Palace.arena(b.getLocation())) return false;
+        Location c = b.getLocation().add(0.5, 0.5, 0.5);
+        if (entity.getEyeLocation().distanceSquared(c) > 5.0 * 5.0) return false;
         BoundingBox bb = BoundingBox.of(b);
         if (bb.overlaps(target.getBoundingBox()) || bb.overlaps(entity.getBoundingBox())) return false;
         b.setType(m, false);
         temps.add(new Temp(b, m, age + life));
         entity.swingMainHand();
-        b.getWorld().playSound(b.getLocation(), "block.mud.place", SoundCategory.BLOCKS, 1f, 1f);
+        String snd = m == Material.COBWEB ? "block.cobweb.place" : "block.mud.place";
+        b.getWorld().playSound(b.getLocation(), snd, SoundCategory.BLOCKS, 1f, 1f);
         return true;
     }
 
-    private void mud(double dist, boolean defend) {
+    private void mud(boolean defend) {
         if (target == null) return;
         Location me = entity.getLocation();
         Vector fwd = flatTo(me, target.getLocation());
         if (fwd.lengthSquared() < 1e-4) return;
         fwd.normalize();
         if (defend) {
-            Location at = me.clone().add(fwd.clone().multiply(1.3));
-            Block b = at.getBlock();
-            tryPlace(b, Material.MUD, 160 + random.nextInt(120));
-            tryPlace(b.getRelative(BlockFace.UP), Material.MUD, 160 + random.nextInt(120));
+            Block b = me.clone().add(fwd.clone().multiply(1.3)).getBlock();
+            queuePlace(b, Material.MUD, 160 + random.nextInt(120));
+            queuePlace(b.getRelative(BlockFace.UP), Material.MUD, 160 + random.nextInt(120));
         } else {
             Vector side = new Vector(-fwd.getZ(), 0, fwd.getX()).multiply(random.nextBoolean() ? 1.2 : -1.2);
-            Location at = target.getLocation().add(side);
-            tryPlace(at.getBlock(), Material.MUD, 160 + random.nextInt(120));
+            queuePlace(target.getLocation().add(side).getBlock(), Material.MUD, 160 + random.nextInt(120));
         }
     }
 
@@ -524,10 +598,7 @@ final class PalaceBot extends PvpBot {
         double ang = random.nextDouble() * Math.PI * 2;
         double d = 1.0 + random.nextDouble();
         Location at = target.getLocation().add(Math.cos(ang) * d, 0, Math.sin(ang) * d);
-        Block b = at.getBlock();
-        if (tryPlace(b, Material.COBWEB, 200 + random.nextInt(100))) {
-            b.getWorld().playSound(b.getLocation(), "block.cobweb.place", SoundCategory.BLOCKS, 1f, 1f);
-        }
+        queuePlace(at.getBlock(), Material.COBWEB, 200 + random.nextInt(100));
     }
 
     private void expireTemps() {
@@ -541,21 +612,13 @@ final class PalaceBot extends PvpBot {
         }
     }
 
-    private void say(String msg) {
+    private void say(String msg, long ownGapMs) {
+        if (!mgr.mayTalk(name(), ownGapMs)) return;
         Component c = Component.text("<" + name() + "> " + msg);
         Location me = entity.getLocation();
         World w = me.getWorld();
         for (Player p : w.getPlayers()) {
             if (p.getLocation().distanceSquared(me) <= 300.0 * 300.0) p.sendMessage(c);
         }
-    }
-
-    private void chatter() {
-        if (chatCd > 0 || random.nextInt(60) != 0 || target == null) return;
-        chatCd = 160 + random.nextInt(240);
-        String n = target.getName();
-        int k = random.nextInt(CALLS.length + 1);
-        if (k == CALLS.length) say("Go " + n + " Go " + n + "   Go " + n + " Go");
-        else say(CALLS[k]);
     }
 }

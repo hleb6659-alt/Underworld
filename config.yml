@@ -35,7 +35,7 @@ palace:
   # ник игрока, чей скин у четырёх ботов дворца
   skin: "___"
   nicks: [SoulDestroyer67, AuvmorUndead, DocDespair8, ThirdEyeOpened]
-  gapples: 35
+  gapples: 50
   eat-health: 12.0
   flee-health: 8.0
   enemy-range: 70.0
@@ -50,7 +50,7 @@ boss:
   skin: TheOathBinder
   enemy-range: 40.0
   melee-reach: 2.5
-  gapples: 35
+  gapples: 50
   enchanted-gapples: 0
   pearls: 0
   totems: 1

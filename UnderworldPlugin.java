@@ -262,7 +262,7 @@ public final class UnderworldPlugin extends JavaPlugin implements TabExecutor {
             return true;
         }
         if (a.length == 0) {
-            s.sendMessage("/underworld <tp|tower|exit|totem|refresh|boss|wifies|band|rare|abyss|mega|palace|palacerefresh|reload>");
+            s.sendMessage("/underworld <tp|tower|exit|totem|refresh|boss|wifies|band|rare|abyss|mega|palace|palacerefresh|books|reload>");
             return true;
         }
         switch (a[0].toLowerCase()) {
@@ -350,6 +350,16 @@ public final class UnderworldPlugin extends JavaPlugin implements TabExecutor {
                     s.sendMessage("/underworld mega <bunker|mansion|fortress> (в Underworld)");
                 }
                 break;
+            case "books": {
+                Player t = a.length > 1 ? Bukkit.getPlayerExact(a[1]) : (s instanceof Player p ? p : null);
+                if (t == null) {
+                    s.sendMessage("Игрок не найден.");
+                } else {
+                    Ench.giveAll(t);
+                    s.sendMessage("Книги зачарований выданы: " + t.getName());
+                }
+                break;
+            }
             case "palace":
                 if (s instanceof Player p) p.teleport(Palace.entrance(world));
                 break;
@@ -367,7 +377,7 @@ public final class UnderworldPlugin extends JavaPlugin implements TabExecutor {
                 s.sendMessage("Конфиг перезагружен.");
                 break;
             default:
-                s.sendMessage("/underworld <tp|tower|exit|totem|refresh|boss|wifies|band|rare|abyss|mega|palace|palacerefresh|reload>");
+                s.sendMessage("/underworld <tp|tower|exit|totem|refresh|boss|wifies|band|rare|abyss|mega|palace|palacerefresh|books|reload>");
         }
         return true;
     }
@@ -376,7 +386,7 @@ public final class UnderworldPlugin extends JavaPlugin implements TabExecutor {
     public List<String> onTabComplete(CommandSender s, Command c, String label, String[] a) {
         List<String> out = new ArrayList<>();
         if (a.length == 1) {
-            for (String o : new String[]{"tp", "tower", "exit", "totem", "refresh", "boss", "wifies", "band", "rare", "abyss", "mega", "palace", "palacerefresh", "reload"}) {
+            for (String o : new String[]{"tp", "tower", "exit", "totem", "refresh", "boss", "wifies", "band", "rare", "abyss", "mega", "palace", "palacerefresh", "books", "reload"}) {
                 if (o.startsWith(a[0].toLowerCase())) out.add(o);
             }
         }
